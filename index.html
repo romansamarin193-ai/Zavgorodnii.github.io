@@ -4,6 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Задачник</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
   <style>
     :root {
       color-scheme: light;
@@ -242,6 +244,22 @@
     body.dark .delete-task:hover { background: #704142; }
     body.dark .edit-task, body.dark .cancel-edit { color: #d5d9ff; background: #343c68; }
     body.dark .edit-task:hover, body.dark .cancel-edit:hover { background: #424c80; }
+    .account { margin: 0 0 20px; padding: 14px; background: #f6f7fb; border: 1px solid #e5e8ef; border-radius: 12px; }
+    .account-title { margin: 0 0 10px; font-size: 13px; font-weight: 700; color: #596174; }
+    .account-form { display: grid; grid-template-columns: 1fr 1fr auto auto; gap: 8px; }
+    .account-form input { min-height: 40px; padding: 0 12px; color: #293246; background: #fff; border: 1px solid #dfe3eb; border-radius: 9px; font: inherit; min-width: 0; }
+    .account-form button, .account-signed button { min-height: 40px; padding: 0 14px; font-size: 13px; }
+    .account-form .secondary, .account-signed button { color: #596174; background: #eceff5; }
+    .account-signed { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .account-status { margin: 0; font-size: 13px; color: #596174; overflow-wrap: anywhere; }
+    @media (max-width: 560px) {
+      .account-form { grid-template-columns: 1fr 1fr; }
+      .account-form input { grid-column: 1 / -1; }
+    }
+    body.dark .account { background: #232e40; border-color: #3a4659; }
+    body.dark .account-title, body.dark .account-status { color: #a4afc1; }
+    body.dark .account-form input { color: #e7eaf0; background: #1b2433; border-color: #3a4659; }
+    body.dark .account-form .secondary, body.dark .account-signed button { color: #e7eaf0; background: #303b50; }
   </style>
 </head>
 <body>
@@ -251,6 +269,22 @@
       <h1>Мои задачи</h1>
       <button id="theme-toggle" class="theme-toggle" type="button" aria-pressed="false">Тёмная тема</button>
     </div>
+
+    <section id="account" class="account" aria-label="Синхронизация">
+      <div id="account-signed-out">
+        <p class="account-title">Войдите, чтобы задачи синхронизировались между ПК, телефоном и Telegram</p>
+        <form id="account-form" class="account-form" novalidate>
+          <input id="account-email" type="email" placeholder="Почта" autocomplete="email" aria-label="Почта" required>
+          <input id="account-password" type="password" placeholder="Пароль (от 6 символов)" autocomplete="current-password" aria-label="Пароль" required>
+          <button id="account-login" type="submit">Войти</button>
+          <button id="account-signup" class="secondary" type="button">Регистрация</button>
+        </form>
+      </div>
+      <div id="account-signed-in" class="account-signed" hidden>
+        <p id="account-status" class="account-status"></p>
+        <button id="account-logout" type="button">Выйти</button>
+      </div>
+    </section>
 
     <form id="task-form">
       <input id="task-title" class="form-title" type="text" placeholder="Например, подготовить отчёт" autocomplete="off" aria-label="Название задачи" required>
@@ -441,9 +475,195 @@
 
     let tasks = loadTasks();
 
+    // ---- Синхронизация через Supabase ----
+    // Задачи хранятся в облачной базе Supabase (одна запись на пользователя),
+    // localStorage остаётся локальной копией, чтобы задачник работал и без входа.
+    const SUPABASE_URL = 'https://oxuajpnrygbtvuqvqnag.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_2p2CsWITX0BGUMQM_srEeg_ae6L0qU1';
+    const updatedKey = `${storageKey}-updated`;
+    const syncedUserKey = `${storageKey}-synced-user`;
+    const sb = window.supabase && typeof window.supabase.createClient === 'function'
+      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
+      : null;
+    let currentUser = null;
+    let pushTimer = null;
+    let pushChain = Promise.resolve();
+    let pushPending = false;
+    let pulling = false;
+
+    function readLocal(key) {
+      try { return localStorage.getItem(key); } catch (error) { return null; }
+    }
+
+    function writeLocal(key, value) {
+      try {
+        if (value === null) localStorage.removeItem(key);
+        else localStorage.setItem(key, value);
+      } catch (error) { /* не критично */ }
+    }
+
+    function localUpdatedAt() { return Number(readLocal(updatedKey)) || 0; }
+
+    function setSyncStatus(text) {
+      const status = document.querySelector('#account-status');
+      if (status && currentUser) status.textContent = `${currentUser.email} — ${text}`;
+    }
+
+    function applyRemoteTasks(remoteTasks, remoteUpdatedAt) {
+      tasks = remoteTasks;
+      writeLocal(storageKey, JSON.stringify(tasks));
+      writeLocal(updatedKey, String(remoteUpdatedAt));
+      renderTasks();
+      checkReminders();
+    }
+
+    async function pushNow() {
+      if (!sb || !currentUser) return;
+      const { error } = await sb.from('user_tasks').upsert({
+        user_id: currentUser.id,
+        tasks,
+        updated_at: localUpdatedAt(),
+      });
+      if (error) throw error;
+    }
+
+    function scheduleCloudPush() {
+      if (!sb || !currentUser) return;
+      pushPending = true;
+      setSyncStatus('сохранение…');
+      clearTimeout(pushTimer);
+      pushTimer = setTimeout(() => {
+        pushChain = pushChain
+          .then(pushNow)
+          .then(() => { pushPending = false; setSyncStatus('синхронизировано'); })
+          .catch((error) => {
+            pushPending = false;
+            console.error('Не удалось сохранить задачи в облако:', error);
+            setSyncStatus('нет связи, задачи сохранены на этом устройстве');
+          });
+      }, 600);
+    }
+
+    async function pullFromCloud() {
+      if (!sb || !currentUser || pushPending || pulling) return;
+      pulling = true;
+      try {
+        await pushChain;
+        const { data, error } = await sb.from('user_tasks')
+          .select('tasks, updated_at').eq('user_id', currentUser.id).maybeSingle();
+        if (error) throw error;
+        const firstSyncHere = readLocal(syncedUserKey) !== currentUser.id;
+        if (!data) {
+          // В облаке пусто — отправляем туда задачи с этого устройства.
+          writeLocal(syncedUserKey, currentUser.id);
+          if (!localUpdatedAt()) writeLocal(updatedKey, String(Date.now()));
+          await pushNow();
+        } else {
+          const remoteTasks = Array.isArray(data.tasks) ? data.tasks.map(normalizeTask) : [];
+          const remoteUpdatedAt = Number(data.updated_at) || 0;
+          if (firstSyncHere) {
+            // Первый вход на этом устройстве: объединяем локальные и облачные задачи.
+            const merged = new Map(tasks.map((task) => [task.id, task]));
+            remoteTasks.forEach((task) => merged.set(task.id, task));
+            const result = [...merged.values()];
+            const changed = result.length !== remoteTasks.length;
+            applyRemoteTasks(result, changed ? Date.now() : remoteUpdatedAt);
+            writeLocal(syncedUserKey, currentUser.id);
+            if (changed) await pushNow();
+          } else if (remoteUpdatedAt > localUpdatedAt()) {
+            applyRemoteTasks(remoteTasks, remoteUpdatedAt);
+          } else if (remoteUpdatedAt < localUpdatedAt()) {
+            await pushNow();
+          }
+        }
+        setSyncStatus('синхронизировано');
+      } catch (error) {
+        console.error('Не удалось загрузить задачи из облака:', error);
+        setSyncStatus('нет связи, показаны задачи с этого устройства');
+      } finally {
+        pulling = false;
+      }
+    }
+
+    function renderAccount() {
+      document.querySelector('#account-signed-out').hidden = Boolean(currentUser);
+      document.querySelector('#account-signed-in').hidden = !currentUser;
+      if (currentUser) setSyncStatus('синхронизация…');
+    }
+
+    function authErrorText(error) {
+      const text = String(error && error.message || error);
+      if (/invalid login credentials/i.test(text)) return 'Неверная почта или пароль.';
+      if (/email not confirmed/i.test(text)) return 'Почта не подтверждена. Откройте письмо от Supabase и нажмите ссылку.';
+      if (/already registered/i.test(text)) return 'Такая почта уже зарегистрирована — нажмите «Войти».';
+      if (/at least 6/i.test(text)) return 'Пароль должен быть не короче 6 символов.';
+      if (/rate limit/i.test(text)) return 'Слишком много попыток. Подождите немного и попробуйте снова.';
+      return `Ошибка: ${text}`;
+    }
+
+    function accountCredentials() {
+      const email = document.querySelector('#account-email').value.trim();
+      const password = document.querySelector('#account-password').value;
+      if (!email || !password) {
+        message.textContent = 'Введите почту и пароль.';
+        return null;
+      }
+      return { email, password };
+    }
+
+    function setupAccount() {
+      if (!sb) {
+        document.querySelector('#account').hidden = true;
+        return;
+      }
+      document.querySelector('#account-form').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const credentials = accountCredentials();
+        if (!credentials) return;
+        message.textContent = 'Входим…';
+        const { error } = await sb.auth.signInWithPassword(credentials);
+        message.textContent = error ? authErrorText(error) : 'Вы вошли. Задачи синхронизируются.';
+        if (!error) document.querySelector('#account-password').value = '';
+      });
+      document.querySelector('#account-signup').addEventListener('click', async () => {
+        const credentials = accountCredentials();
+        if (!credentials) return;
+        message.textContent = 'Регистрируем…';
+        const { data, error } = await sb.auth.signUp({
+          ...credentials,
+          options: { emailRedirectTo: window.location.origin + window.location.pathname },
+        });
+        if (error) message.textContent = authErrorText(error);
+        else if (!data.session) message.textContent = 'Готово! Мы отправили письмо — подтвердите почту по ссылке, затем нажмите «Войти».';
+        else message.textContent = 'Аккаунт создан, вы вошли.';
+      });
+      document.querySelector('#account-logout').addEventListener('click', async () => {
+        await sb.auth.signOut();
+        message.textContent = 'Вы вышли. Задачи остались на этом устройстве.';
+      });
+      sb.auth.onAuthStateChange((event, session) => {
+        const user = session ? session.user : null;
+        const changed = (user && user.id) !== (currentUser && currentUser.id);
+        currentUser = user;
+        if (changed) {
+          renderAccount();
+          if (currentUser) setTimeout(pullFromCloud, 0);
+        }
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') pullFromCloud();
+      });
+      window.addEventListener('focus', pullFromCloud);
+      window.setInterval(() => {
+        if (document.visibilityState === 'visible') pullFromCloud();
+      }, 30 * 1000);
+    }
+
     function saveTasks() {
       try {
         localStorage.setItem(storageKey, JSON.stringify(tasks));
+        writeLocal(updatedKey, String(Date.now()));
+        scheduleCloudPush();
         return true;
       } catch (error) {
         console.error('Не удалось сохранить список задач:', error);
@@ -961,6 +1181,12 @@
     checkReminders();
     window.setInterval(checkReminders, 60 * 1000);
     window.addEventListener('focus', checkReminders);
+
+    const tg = window.Telegram && window.Telegram.WebApp;
+    if (tg && tg.initData) {
+      try { tg.ready(); tg.expand(); } catch (error) { /* старая версия Telegram */ }
+    }
+    setupAccount();
   </script>
 </body>
 </html>
