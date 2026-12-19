@@ -110,7 +110,7 @@
     .calendar-day.outside-month { color: #b6bdc9; background: #fafbfc; }
     .calendar-day.today { background: #f0f2ff; }
     .calendar-day-number { display: block; margin-bottom: 4px; font-size: 12px; font-weight: 700; }
-    .calendar-task { overflow: hidden; margin-top: 3px; padding: 3px 4px; color: #5662bc; background: #e9ebff; border-radius: 4px; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+    .calendar-task { display: block; max-width: 100%; overflow: hidden; margin-top: 3px; padding: 3px 4px; color: #5662bc; background: #e9ebff; border-radius: 4px; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
     .calendar-task.overdue { color: #a53d36; background: #ffe9e5; }
     .selected-day-panel:not([hidden]) { margin-top: 14px; padding: 14px; background: #f7f8fb; border: 1px solid #e5e8ef; border-radius: 10px; }
     .selected-day-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -121,6 +121,7 @@
     .selected-day-item { display: flex; align-items: center; gap: 10px; min-height: 42px; border-top: 1px solid #e5e8ef; }
     .selected-day-title { flex: 1; overflow-wrap: anywhere; font-size: 13px; font-weight: 650; }
     .selected-day-item.done .selected-day-title { color: #929aaa; text-decoration: line-through; }
+    .selected-day-meta, .selected-day-actions { display: flex; align-items: center; gap: 8px; }
     .selected-day-status { color: #8790a0; font-size: 11px; white-space: nowrap; }
     .selected-day-edit { min-height: 30px; padding: 0 9px; color: #4f5fb9; background: #eef0ff; font-size: 11px; }
     .selected-day-delete { min-height: 30px; padding: 0 9px; color: #b44d4d; background: #fff1f0; font-size: 11px; }
@@ -206,8 +207,12 @@
       .task-details { flex-wrap: wrap; margin-left: 26px; }
       .backup-row { flex-wrap: wrap; }
       .selected-day-heading { align-items: flex-start; }
-      .selected-day-item { flex-wrap: wrap; padding: 6px 0; }
-      .selected-day-title { min-width: 45%; }
+      .selected-day-item { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 10px 0; }
+      .selected-day-title { min-width: 0; }
+      .selected-day-meta { flex-wrap: wrap; }
+      .selected-day-actions { gap: 8px; }
+      .calendar-heading { flex-wrap: wrap; row-gap: 8px; }
+      .calendar-controls { margin-left: auto; }
     }
 
     body.dark { color: #e7eaf0; background: #111827; }
@@ -867,7 +872,15 @@
         deleteButton.setAttribute('aria-label', `Удалить задачу: ${task.title}`);
         deleteButton.addEventListener('click', () => deleteTask(task));
 
-        item.append(title, status, priority, editButton, deleteButton);
+        const meta = document.createElement('span');
+        meta.className = 'selected-day-meta';
+        meta.append(status, priority);
+
+        const actions = document.createElement('span');
+        actions.className = 'selected-day-actions';
+        actions.append(editButton, deleteButton);
+
+        item.append(title, meta, actions);
         selectedDayList.append(item);
       });
     }
