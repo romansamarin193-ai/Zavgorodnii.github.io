@@ -4,8 +4,6 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Задачник</title>
-  <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
   <style>
     :root {
       color-scheme: light;
@@ -15,7 +13,7 @@
       font-synthesis: none;
     }
 
-    * { box-sizing: border-box; } [hidden] { display: none !important; }
+    * { box-sizing: border-box; }
 
     body { margin: 0; min-height: 100vh; padding: 48px 20px; }
 
@@ -110,7 +108,8 @@
     .calendar-day.outside-month { color: #b6bdc9; background: #fafbfc; }
     .calendar-day.today { background: #f0f2ff; }
     .calendar-day-number { display: block; margin-bottom: 4px; font-size: 12px; font-weight: 700; }
-    .calendar-task { display: block; max-width: 100%; overflow: hidden; margin-top: 3px; padding: 3px 4px; color: #5662bc; background: #e9ebff; border-radius: 4px; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+    .calendar-task { display: block; width: 100%; max-width: 100%; height: 18px; line-height: 12px; overflow: hidden; margin-top: 3px; padding: 3px 4px; color: #5662bc; background: #e9ebff; border-radius: 4px; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+    .calendar-task.done { color: #3f7a5b; background: #dff2e7; text-decoration: line-through; opacity: 0.82; }
     .calendar-task.overdue { color: #a53d36; background: #ffe9e5; }
     .selected-day-panel:not([hidden]) { margin-top: 14px; padding: 14px; background: #f7f8fb; border: 1px solid #e5e8ef; border-radius: 10px; }
     .selected-day-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -119,6 +118,7 @@
     .add-for-day { min-height: 36px; padding: 0 12px; font-size: 12px; }
     .selected-day-list { padding: 0; margin: 10px 0 0; list-style: none; }
     .selected-day-item { display: flex; align-items: center; gap: 10px; min-height: 42px; border-top: 1px solid #e5e8ef; }
+    .selected-day-check { width: 19px; height: 19px; margin: 0; accent-color: #5b67d8; cursor: pointer; }
     .selected-day-title { flex: 1; overflow-wrap: anywhere; font-size: 13px; font-weight: 650; }
     .selected-day-item.done .selected-day-title { color: #929aaa; text-decoration: line-through; }
     .selected-day-status { color: #8790a0; font-size: 11px; white-space: nowrap; }
@@ -231,6 +231,7 @@
     body.dark .empty { color: #a4afc1; }
     body.dark .task.done .task-title { color: #97a1b2; }
     body.dark .calendar-task { color: #c7ccff; background: #3a417a; }
+    body.dark .calendar-task.done { color: #bfe8cf; background: #315744; }
     body.dark .calendar-task.overdue { color: #ffd2ce; background: #6a3839; }
     body.dark .selected-day-panel { background: #232e40; border-color: #3a4659; }
     body.dark .selected-day-item { border-color: #3a4659; }
@@ -244,22 +245,6 @@
     body.dark .delete-task:hover { background: #704142; }
     body.dark .edit-task, body.dark .cancel-edit { color: #d5d9ff; background: #343c68; }
     body.dark .edit-task:hover, body.dark .cancel-edit:hover { background: #424c80; }
-    .account { margin: 0 0 20px; padding: 14px; background: #f6f7fb; border: 1px solid #e5e8ef; border-radius: 12px; }
-    .account-title { margin: 0 0 10px; font-size: 13px; font-weight: 700; color: #596174; }
-    .account-form { display: grid; grid-template-columns: 1fr 1fr auto auto; gap: 8px; }
-    .account-form input { min-height: 40px; padding: 0 12px; color: #293246; background: #fff; border: 1px solid #dfe3eb; border-radius: 9px; font: inherit; min-width: 0; }
-    .account-form button, .account-signed button { min-height: 40px; padding: 0 14px; font-size: 13px; }
-    .account-form .secondary, .account-signed button { color: #596174; background: #eceff5; }
-    .account-signed { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-    .account-status { margin: 0; font-size: 13px; color: #596174; overflow-wrap: anywhere; }
-    @media (max-width: 560px) {
-      .account-form { grid-template-columns: 1fr 1fr; }
-      .account-form input { grid-column: 1 / -1; }
-    }
-    body.dark .account { background: #232e40; border-color: #3a4659; }
-    body.dark .account-title, body.dark .account-status { color: #a4afc1; }
-    body.dark .account-form input { color: #e7eaf0; background: #1b2433; border-color: #3a4659; }
-    body.dark .account-form .secondary, body.dark .account-signed button { color: #e7eaf0; background: #303b50; }
   </style>
 </head>
 <body>
@@ -269,22 +254,6 @@
       <h1>Мои задачи</h1>
       <button id="theme-toggle" class="theme-toggle" type="button" aria-pressed="false">Тёмная тема</button>
     </div>
-
-    <section id="account" class="account" aria-label="Синхронизация">
-      <div id="account-signed-out">
-        <p class="account-title">Войдите, чтобы задачи синхронизировались между ПК, телефоном и Telegram</p>
-        <form id="account-form" class="account-form" novalidate>
-          <input id="account-email" type="email" placeholder="Почта" autocomplete="email" aria-label="Почта" required>
-          <input id="account-password" type="password" placeholder="Пароль (от 6 символов)" autocomplete="current-password" aria-label="Пароль" required>
-          <button id="account-login" type="submit">Войти</button>
-          <button id="account-signup" class="secondary" type="button">Регистрация</button>
-        </form>
-      </div>
-      <div id="account-signed-in" class="account-signed" hidden>
-        <p id="account-status" class="account-status"></p>
-        <button id="account-logout" type="button">Выйти</button>
-      </div>
-    </section>
 
     <form id="task-form">
       <input id="task-title" class="form-title" type="text" placeholder="Например, подготовить отчёт" autocomplete="off" aria-label="Название задачи" required>
@@ -460,6 +429,26 @@
       return !task.done && task.dueDate && task.dueDate < dateKey(new Date());
     }
 
+    function toggleTaskDone(task, done) {
+      task.done = done;
+      if (task.done && task.recurrence !== 'none' && !task.nextOccurrenceId && task.dueDate) {
+        const nextId = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+        task.nextOccurrenceId = nextId;
+        tasks.unshift({
+          ...task,
+          id: nextId,
+          dueDate: addRecurrenceDate(task.dueDate, task.recurrence),
+          done: false,
+          createdAt: Date.now(),
+          remindedOn: undefined,
+          nextOccurrenceId: undefined,
+        });
+      }
+      saveTasks();
+      renderTasks();
+      checkReminders();
+    }
+
     function loadTasks() {
       try {
         const saved = localStorage.getItem(storageKey);
@@ -475,289 +464,9 @@
 
     let tasks = loadTasks();
 
-    // ---- Синхронизация через Supabase ----
-    // Задачи хранятся в облачной базе Supabase (одна запись на пользователя),
-    // localStorage остаётся локальной копией, чтобы задачник работал и без входа.
-    // Изменения сливаются по каждой задаче: у задачи есть время последнего
-    // изменения (updatedAt), у удалённых задач — отметка об удалении. Поэтому
-    // правки с разных устройств не затирают друг друга.
-    const SUPABASE_URL = 'https://oxuajpnrygbtvuqvqnag.supabase.co';
-    const SUPABASE_KEY = 'sb_publishable_2p2CsWITX0BGUMQM_srEeg_ae6L0qU1';
-    const deletedKey = `${storageKey}-deleted`;
-    const deletedKeepMs = 90 * 24 * 60 * 60 * 1000;
-    const sb = window.supabase && typeof window.supabase.createClient === 'function'
-      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
-      : null;
-    let currentUser = null;
-    let syncTimer = null;
-    let syncRunning = false;
-    let syncQueued = false;
-
-    function readLocal(key) {
-      try { return localStorage.getItem(key); } catch (error) { return null; }
-    }
-
-    function writeLocal(key, value) {
-      try {
-        if (value === null) localStorage.removeItem(key);
-        else localStorage.setItem(key, value);
-      } catch (error) { /* не критично */ }
-    }
-
-    function isPlainObject(value) {
-      return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-    }
-
-    function taskVersion(task) {
-      return Number(task.updatedAt) || Number(task.createdAt) || 0;
-    }
-
-    // «Отпечаток» задачи без служебных полей: по нему видно, что задачу изменили.
-    function taskFingerprint(task) {
-      const { updatedAt, remindedOn, ...rest } = task;
-      return JSON.stringify(Object.keys(rest).sort().map((key) => [key, rest[key]]));
-    }
-
-    function pruneDeleted(map) {
-      const limit = Date.now() - deletedKeepMs;
-      const result = {};
-      Object.entries(map).forEach(([id, at]) => {
-        if (Number(at) > limit) result[id] = Number(at);
-      });
-      return result;
-    }
-
-    function loadDeleted() {
-      try {
-        const parsed = JSON.parse(readLocal(deletedKey) || '{}');
-        return isPlainObject(parsed) ? pruneDeleted(parsed) : {};
-      } catch (error) {
-        return {};
-      }
-    }
-
-    let deletedTasks = loadDeleted();
-    let savedFingerprints = new Map(tasks.map((task) => [task.id, taskFingerprint(task)]));
-
-    // Ставит время изменения на изменённые задачи и отметки на удалённые.
-    function stampChanges() {
-      const now = Date.now();
-      const currentIds = new Set();
-      tasks.forEach((task) => {
-        currentIds.add(task.id);
-        const fingerprint = taskFingerprint(task);
-        if (savedFingerprints.get(task.id) !== fingerprint) {
-          task.updatedAt = now;
-          savedFingerprints.set(task.id, fingerprint);
-          delete deletedTasks[task.id];
-        }
-      });
-      [...savedFingerprints.keys()].forEach((id) => {
-        if (!currentIds.has(id)) {
-          deletedTasks[id] = now;
-          savedFingerprints.delete(id);
-        }
-      });
-    }
-
-    function safeNormalizeList(list) {
-      if (!Array.isArray(list)) return [];
-      return list.flatMap((task, index) => {
-        try { return [normalizeTask(task, index)]; } catch (error) { return []; }
-      });
-    }
-
-    function mergeTaskLists(localList, localDeleted, remoteList, remoteDeleted) {
-      const deleted = { ...remoteDeleted };
-      Object.entries(localDeleted).forEach(([id, at]) => {
-        if (!(Number(deleted[id]) >= Number(at))) deleted[id] = Number(at);
-      });
-      const byId = new Map();
-      remoteList.forEach((task) => byId.set(task.id, task));
-      localList.forEach((task) => {
-        const other = byId.get(task.id);
-        if (!other || taskVersion(task) >= taskVersion(other)) byId.set(task.id, task);
-      });
-      const result = [...byId.values()].filter((task) => !(Number(deleted[task.id]) >= taskVersion(task)));
-      return { tasks: result, deleted: pruneDeleted(deleted) };
-    }
-
-    function listSignature(list, deleted) {
-      return JSON.stringify([
-        list.map((task) => `${task.id}|${taskVersion(task)}|${taskFingerprint(task)}`).sort(),
-        Object.keys(deleted).sort(),
-      ]);
-    }
-
-    function setSyncStatus(text) {
-      const status = document.querySelector('#account-status');
-      if (status && currentUser) status.textContent = `${currentUser.email} — ${text}`;
-    }
-
-    function applyMergedLocally(merged) {
-      tasks = merged.tasks;
-      deletedTasks = merged.deleted;
-      savedFingerprints = new Map(tasks.map((task) => [task.id, taskFingerprint(task)]));
-      writeLocal(storageKey, JSON.stringify(tasks));
-      writeLocal(deletedKey, JSON.stringify(deletedTasks));
-      if (editingTaskId && !tasks.some((task) => task.id === editingTaskId)) resetTaskForm();
-      renderTasks();
-      checkReminders();
-    }
-
-    // Один проход синхронизации: забрать облако, слить с локальным, сохранить
-    // результат и там, и там. Запись в облако идёт только если с момента чтения
-    // никто другой не успел сохранить (сравнение по updated_at), иначе повтор.
-    async function syncOnce() {
-      if (!sb || !currentUser) return;
-      const userId = currentUser.id;
-      for (let attempt = 0; attempt < 4; attempt += 1) {
-        const { data, error } = await sb.from('user_tasks')
-          .select('tasks, deleted, updated_at').eq('user_id', userId).maybeSingle();
-        if (error) throw error;
-        if (!currentUser || currentUser.id !== userId) return;
-
-        const remoteTasks = data ? safeNormalizeList(data.tasks) : [];
-        const remoteDeleted = data && isPlainObject(data.deleted) ? data.deleted : {};
-        const merged = mergeTaskLists(tasks, deletedTasks, remoteTasks, remoteDeleted);
-        const mergedSignature = listSignature(merged.tasks, merged.deleted);
-        if (mergedSignature !== listSignature(tasks, deletedTasks)) applyMergedLocally(merged);
-        if (data && mergedSignature === listSignature(remoteTasks, remoteDeleted)) return;
-
-        const row = {
-          user_id: userId,
-          tasks: merged.tasks,
-          deleted: merged.deleted,
-          updated_at: Math.max(Date.now(), data ? Number(data.updated_at) + 1 : 0),
-        };
-        const result = data
-          ? await sb.from('user_tasks').update(row)
-            .eq('user_id', userId).eq('updated_at', data.updated_at).select('user_id')
-          : await sb.from('user_tasks').insert(row).select('user_id');
-        if (result.error && result.error.code !== '23505') throw result.error;
-        if (!result.error && Array.isArray(result.data) && result.data.length > 0) return;
-        // Другое устройство сохранило раньше нас — повторяем с его данными.
-      }
-      throw new Error('Не удалось сохранить: данные одновременно меняются на другом устройстве.');
-    }
-
-    function runSync() {
-      if (!sb || !currentUser) return;
-      if (syncRunning) {
-        syncQueued = true;
-        return;
-      }
-      syncRunning = true;
-      syncOnce()
-        .then(() => setSyncStatus('синхронизировано'))
-        .catch((error) => {
-          console.error('Не удалось синхронизировать задачи:', error);
-          setSyncStatus('нет связи, задачи сохранены на этом устройстве');
-        })
-        .finally(() => {
-          syncRunning = false;
-          if (syncQueued) {
-            syncQueued = false;
-            runSync();
-          }
-        });
-    }
-
-    function requestSync(delay = 0) {
-      if (!sb || !currentUser) return;
-      clearTimeout(syncTimer);
-      syncTimer = setTimeout(runSync, delay);
-    }
-
-    function renderAccount() {
-      document.querySelector('#account-signed-out').hidden = Boolean(currentUser);
-      document.querySelector('#account-signed-in').hidden = !currentUser;
-      if (currentUser) setSyncStatus('синхронизация…');
-    }
-
-    function authErrorText(error) {
-      const text = String(error && error.message || error);
-      if (/invalid login credentials/i.test(text)) return 'Неверная почта или пароль.';
-      if (/email not confirmed/i.test(text)) return 'Почта не подтверждена. Откройте письмо от Supabase и нажмите ссылку.';
-      if (/already registered/i.test(text)) return 'Такая почта уже зарегистрирована — нажмите «Войти».';
-      if (/at least 6/i.test(text)) return 'Пароль должен быть не короче 6 символов.';
-      if (/rate limit/i.test(text)) return 'Слишком много попыток. Подождите немного и попробуйте снова.';
-      return `Ошибка: ${text}`;
-    }
-
-    function accountCredentials() {
-      const email = document.querySelector('#account-email').value.trim();
-      const password = document.querySelector('#account-password').value;
-      if (!email || !password) {
-        message.textContent = 'Введите почту и пароль.';
-        return null;
-      }
-      return { email, password };
-    }
-
-    function setupAccount() {
-      if (!sb) {
-        document.querySelector('#account').hidden = true;
-        return;
-      }
-      document.querySelector('#account-form').addEventListener('submit', async (event) => {
-        event.preventDefault();
-        const credentials = accountCredentials();
-        if (!credentials) return;
-        message.textContent = 'Входим…';
-        const { error } = await sb.auth.signInWithPassword(credentials);
-        message.textContent = error ? authErrorText(error) : 'Вы вошли. Задачи синхронизируются.';
-        if (!error) document.querySelector('#account-password').value = '';
-      });
-      document.querySelector('#account-signup').addEventListener('click', async () => {
-        const credentials = accountCredentials();
-        if (!credentials) return;
-        message.textContent = 'Регистрируем…';
-        const { data, error } = await sb.auth.signUp({
-          ...credentials,
-          options: { emailRedirectTo: window.location.origin + window.location.pathname },
-        });
-        if (error) message.textContent = authErrorText(error);
-        else if (!data.session) message.textContent = 'Готово! Мы отправили письмо — подтвердите почту по ссылке, затем нажмите «Войти».';
-        else message.textContent = 'Аккаунт создан, вы вошли.';
-      });
-      document.querySelector('#account-logout').addEventListener('click', async () => {
-        await sb.auth.signOut();
-        message.textContent = 'Вы вышли. Задачи остались на этом устройстве.';
-      });
-      sb.auth.onAuthStateChange((event, session) => {
-        const user = session ? session.user : null;
-        const changed = (user && user.id) !== (currentUser && currentUser.id);
-        currentUser = user;
-        if (changed) {
-          renderAccount();
-          if (currentUser) requestSync(0);
-        }
-      });
-      const syncWhenVisible = () => {
-        if (document.visibilityState === 'visible') requestSync(0);
-      };
-      document.addEventListener('visibilitychange', syncWhenVisible);
-      window.addEventListener('focus', syncWhenVisible);
-      window.addEventListener('pageshow', syncWhenVisible);
-      window.addEventListener('online', syncWhenVisible);
-      if (window.Telegram && window.Telegram.WebApp && typeof window.Telegram.WebApp.onEvent === 'function') {
-        try { window.Telegram.WebApp.onEvent('activated', syncWhenVisible); } catch (error) { /* старая версия */ }
-      }
-      window.setInterval(() => {
-        if (document.visibilityState === 'visible' && !syncRunning) runSync();
-      }, 10 * 1000);
-    }
-
     function saveTasks() {
       try {
-        stampChanges();
         localStorage.setItem(storageKey, JSON.stringify(tasks));
-        writeLocal(deletedKey, JSON.stringify(deletedTasks));
-        if (currentUser) {
-          setSyncStatus('сохранение…');
-          requestSync(500);
-        }
         return true;
       } catch (error) {
         console.error('Не удалось сохранить список задач:', error);
@@ -890,8 +599,8 @@
         const dueTasks = tasks.filter((task) => task.dueDate === key);
         dueTasks.slice(0, 2).forEach((task) => {
           const taskLabel = document.createElement('span');
-          taskLabel.className = `calendar-task${isOverdue(task) ? ' overdue' : ''}`;
-          taskLabel.textContent = task.title;
+          taskLabel.className = `calendar-task${task.done ? ' done' : isOverdue(task) ? ' overdue' : ''}`;
+          taskLabel.textContent = task.done ? `✓ ${task.title}` : task.title;
           dayButton.append(taskLabel);
         });
 
@@ -935,6 +644,14 @@
       dayTasks.forEach((task) => {
         const item = document.createElement('li');
         item.className = `selected-day-item${task.done ? ' done' : ''}`;
+
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.className = 'selected-day-check';
+        checkbox.checked = task.done;
+        checkbox.setAttribute('aria-label', `Выполнено: ${task.title}`);
+        checkbox.addEventListener('change', () => toggleTaskDone(task, checkbox.checked));
+
         const title = document.createElement('span');
         title.className = 'selected-day-title';
         title.textContent = task.title;
@@ -961,7 +678,7 @@
         deleteButton.setAttribute('aria-label', `Удалить задачу: ${task.title}`);
         deleteButton.addEventListener('click', () => deleteTask(task));
 
-        item.append(title, status, priority, editButton, deleteButton);
+        item.append(checkbox, title, status, priority, editButton, deleteButton);
         selectedDayList.append(item);
       });
     }
@@ -1013,25 +730,7 @@
         checkbox.type = 'checkbox';
         checkbox.checked = task.done;
         checkbox.setAttribute('aria-label', `Выполнено: ${task.title}`);
-        checkbox.addEventListener('change', () => {
-          task.done = checkbox.checked;
-          if (task.done && task.recurrence !== 'none' && !task.nextOccurrenceId && task.dueDate) {
-            const nextId = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
-            task.nextOccurrenceId = nextId;
-            tasks.unshift({
-              ...task,
-              id: nextId,
-              dueDate: addRecurrenceDate(task.dueDate, task.recurrence),
-              done: false,
-              createdAt: Date.now(),
-              remindedOn: undefined,
-              nextOccurrenceId: undefined,
-            });
-          }
-          saveTasks();
-          renderTasks();
-          checkReminders();
-        });
+        checkbox.addEventListener('change', () => toggleTaskDone(task, checkbox.checked));
 
         const title = document.createElement('span');
         title.className = 'task-title';
@@ -1275,12 +974,6 @@
     checkReminders();
     window.setInterval(checkReminders, 60 * 1000);
     window.addEventListener('focus', checkReminders);
-
-    const tg = window.Telegram && window.Telegram.WebApp;
-    if (tg && tg.initData) {
-      try { tg.ready(); tg.expand(); } catch (error) { /* старая версия Telegram */ }
-    }
-    setupAccount();
   </script>
 </body>
 </html>
