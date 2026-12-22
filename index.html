@@ -48,7 +48,8 @@
 
     input, select, button { font: inherit; }
 
-    input[type="text"], input[type="date"], input[type="time"], input[type="search"], select {
+    input[type="text"], input[type="date"], input[type="time"], input[type="search"],
+    input[type="email"], input[type="password"], select {
       min-height: 46px;
       padding: 0 12px;
       color: #293246;
@@ -57,7 +58,8 @@
       border-radius: 9px;
     }
 
-    input[type="text"]:focus, input[type="date"]:focus, input[type="time"]:focus, input[type="search"]:focus, select:focus {
+    input[type="text"]:focus, input[type="date"]:focus, input[type="time"]:focus, input[type="search"]:focus,
+    input[type="email"]:focus, input[type="password"]:focus, select:focus {
       outline: 3px solid var(--accent-ring);
       border-color: var(--accent);
     }
@@ -98,6 +100,14 @@
     .toolbar input, .toolbar select { min-width: 0; min-height: 40px; }
     .backup-row { display: flex; align-items: center; gap: 8px; margin-top: 20px; }
     #import-file { display: none; }
+    .sync-panel:not([hidden]) { margin-top: 12px; padding: 12px 14px; background: #f7f8fb; border: 1px solid #e8ebf1; border-radius: 10px; }
+    .sync-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+    #sync-status { flex: 1 1 200px; margin: 0; font-size: 13px; overflow-wrap: anywhere; }
+    .sync-row button, .sync-form button { min-height: 38px; padding: 0 12px; font-size: 12px; }
+    .sync-form[hidden] { display: none; }
+    .sync-form:not([hidden]) { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .sync-form input { flex: 1 1 180px; min-width: 0; min-height: 38px; }
+    body.dark .sync-panel { background: #232e40; border-color: #3a4659; }
     .task-category { padding: 4px 7px; color: #65708a; background: #eef1f6; border-radius: 6px; font-size: 10px; white-space: nowrap; }
     .task-repeat { color: #8790a0; font-size: 11px; }
     .task-details { display: flex; align-items: center; gap: 8px; }
@@ -270,6 +280,7 @@
     body.dark .hint, body.dark #message, body.dark .eyebrow, body.dark .stat-label,
     body.dark #task-count, body.dark .task-due, body.dark .task-repeat { color: #a4afc1; }
     body.dark input[type="text"], body.dark input[type="date"], body.dark input[type="time"], body.dark input[type="search"],
+    body.dark input[type="email"], body.dark input[type="password"],
     body.dark select, body.dark .stat-card, body.dark .calendar-day {
       color: #e7eaf0;
       background: #232e40;
@@ -450,6 +461,20 @@
       <button id="export-tasks" class="backup-button" type="button">Скачать резервную копию</button>
       <label class="backup-button" for="import-file">Восстановить из файла</label>
       <input id="import-file" type="file" accept="application/json,.json">
+    </div>
+
+    <div id="sync-panel" class="sync-panel" hidden>
+      <div class="sync-row">
+        <p id="sync-status" role="status"></p>
+        <button id="sync-now" type="button" hidden>Обновить</button>
+        <button id="sync-login" type="button">Войти</button>
+        <button id="sync-logout" class="cancel-edit" type="button" hidden>Выйти</button>
+      </div>
+      <form id="sync-form" class="sync-form" hidden>
+        <input id="sync-email" type="email" autocomplete="username" placeholder="Почта" aria-label="Почта" required>
+        <input id="sync-password" type="password" autocomplete="current-password" placeholder="Пароль" aria-label="Пароль" required>
+        <button id="sync-submit" type="submit">Войти</button>
+      </form>
     </div>
 
     <section class="stats" aria-label="Статистика задач">
@@ -699,13 +724,14 @@
     let savingBlocked = false;
     let tasks = loadTasks();
 
-    function saveTasks() {
+    function saveTasks(fromSync = false) {
       if (savingBlocked) {
         message.textContent = 'Изменения не сохранены: в браузере не хватает места для копии повреждённых данных.';
         return false;
       }
       try {
         localStorage.setItem(storageKey, JSON.stringify(tasks));
+        if (!fromSync) scheduleSync();
         return true;
       } catch (error) {
         console.error('Не удалось сохранить список задач:', error);
@@ -765,6 +791,7 @@
       const index = tasks.findIndex((itemTask) => itemTask.id === task.id);
       if (index === -1) return;
       const [removed] = tasks.splice(index, 1);
+      markDeleted([removed.id]);
       const saved = saveTasks();
       renderTasks();
       if (saved) message.textContent = '';
@@ -798,6 +825,7 @@
       const restored = recentlyDeleted.filter((entry) => !tasks.some((task) => task.id === entry.task.id));
       // В обратном порядке, чтобы каждая задача вернулась на прежнее место.
       restored.reverse().forEach(({ task, index }) => tasks.splice(index, 0, task));
+      unmarkDeleted(restored.map((entry) => entry.task.id));
       hideUndo();
       const saved = saveTasks();
       renderTasks();
@@ -1303,13 +1331,17 @@
       return `${dateKey(new Date())} ${tasks.filter(isOverdue).map((task) => task.id).join()}`;
     }
 
+    function isTypingInList() {
+      const active = document.activeElement;
+      return list.contains(active) && active.matches('input[type="text"], textarea');
+    }
+
     // Наступил новый день или у задачи вышло время — задачи переходят в другие группы.
     function refreshByTime() {
       updateFestive();
       if (renderedState === timeState()) return;
       // Не перерисовываем список, пока в нём вводят текст: обновится при следующей проверке.
-      const active = document.activeElement;
-      if (list.contains(active) && active.matches('input[type="text"], textarea')) return;
+      if (isTypingInList()) return;
       renderTasks();
     }
 
@@ -1580,7 +1612,11 @@
         const imported = Array.isArray(backup) ? backup : backup.tasks;
         if (!Array.isArray(imported)) throw new Error('В файле нет списка задач.');
         const normalized = imported.map(normalizeTask);
-        if (!window.confirm(`Заменить текущий список задач на импортированный (${normalized.length} задач)?`)) return;
+        const everywhere = readStored(sessionStorageKey) ? ' На других устройствах список тоже заменится.' : '';
+        if (!window.confirm(`Заменить текущий список задач на импортированный (${normalized.length} задач)?${everywhere}`)) return;
+        const importedIds = new Set(normalized.map((task) => task.id));
+        markDeleted(tasks.map((task) => task.id).filter((id) => !importedIds.has(id)));
+        unmarkDeleted([...importedIds]);
         tasks = normalized;
         hideUndo();
         renderTasks();
@@ -1655,6 +1691,421 @@
       checkReminders();
     });
 
+    // ===== Синхронизация через Supabase =====
+    // Project URL и publishable key проекта. Этот ключ можно показывать в коде страницы:
+    // задачи защищены входом и правилами из supabase.sql. Ключ secret сюда вставлять нельзя.
+    const syncConfig = {
+      url: 'https://oxuajpnrygbtvuqvqnag.supabase.co',
+      key: 'sb_publishable_2p2CsWITX0BGUMQM_srEeg_ae6L0qU1',
+    };
+
+    const sessionStorageKey = 'task-planner-session-v1';
+    const syncStateKey = 'task-planner-sync-v1';
+    const deletedStorageKey = 'task-planner-deleted-v1';
+    const syncAvailable = Boolean(syncConfig.url && syncConfig.key);
+    const syncForm = document.querySelector('#sync-form');
+    const syncStatus = document.querySelector('#sync-status');
+    let syncTimer = null;
+    let syncRunning = false;
+    let syncAgain = false;
+
+    function readStored(key) {
+      try {
+        return JSON.parse(localStorage.getItem(key));
+      } catch (error) {
+        console.error(`Не удалось прочитать ${key}:`, error);
+        return null;
+      }
+    }
+
+    function writeStored(key, value) {
+      if (value === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, JSON.stringify(value));
+    }
+
+    // Удаления запоминаются явно: пропавшая без отметки задача считается потерянной и восстанавливается.
+    function updateDeleted(change) {
+      if (!syncAvailable || !readStored(sessionStorageKey)) return;
+      const deleted = readStored(deletedStorageKey) || {};
+      change(deleted);
+      try {
+        writeStored(deletedStorageKey, deleted);
+      } catch (error) {
+        console.error('Не удалось запомнить удаление:', error);
+      }
+    }
+
+    function markDeleted(ids) {
+      updateDeleted((deleted) => ids.forEach((id) => { deleted[id] = true; }));
+    }
+
+    function unmarkDeleted(ids) {
+      updateDeleted((deleted) => ids.forEach((id) => { delete deleted[id]; }));
+    }
+
+    // Одинаковый текст для одинаковых данных: база меняет порядок полей.
+    function canonical(value) {
+      return JSON.stringify(value, (key, item) => (item && typeof item === 'object' && !Array.isArray(item)
+        ? Object.fromEntries(Object.keys(item).sort().map((name) => [name, item[name]]))
+        : item));
+    }
+
+    // Отметка о показанном напоминании у каждого устройства своя.
+    function serializeTask(task) {
+      return canonical({ ...task, remindedOn: undefined });
+    }
+
+    function mergeSteps(base, local, remote) {
+      const find = (steps, title) => steps.find((step) => step.title === title);
+      const kept = remote.filter((step) => find(local, step.title) || !find(base, step.title)).map((step) => {
+        const mine = find(local, step.title);
+        const before = find(base, step.title);
+        return { title: step.title, done: mine && before && mine.done !== before.done ? mine.done : step.done };
+      });
+      return [...kept, ...local.filter((step) => !find(remote, step.title) && !find(base, step.title))];
+    }
+
+    function mergeNotes(local, remote) {
+      if (remote.includes(local)) return remote;
+      if (local.includes(remote)) return local;
+      return `${remote}\n\n${local}`;
+    }
+
+    // base — последнее общее состояние. Изменения разных полей на двух устройствах сохраняются оба.
+    function mergeTask(base, local, remote) {
+      const same = (first, second) => canonical(first) === canonical(second);
+      const merged = {};
+      new Set([...Object.keys(local), ...Object.keys(remote)]).forEach((field) => {
+        if (field === 'remindedOn') return;
+        const mine = local[field];
+        const theirs = remote[field];
+        if (same(mine, theirs) || (base && same(mine, base[field]))) merged[field] = theirs;
+        else if (base && same(theirs, base[field])) merged[field] = mine;
+        else if (field === 'notes') merged[field] = mergeNotes(mine, theirs);
+        else if (field === 'subtasks') merged[field] = mergeSteps(base ? base.subtasks : [], mine, theirs);
+        else merged[field] = base ? mine : theirs;
+      });
+      return merged;
+    }
+
+    class SyncError extends Error {
+      constructor(text, status) {
+        super(text);
+        this.status = status;
+      }
+    }
+
+    async function requestSupabase(path, { method = 'GET', body, token, headers = {} } = {}) {
+      const response = await fetch(`${syncConfig.url.replace(/\/+$/, '')}${path}`, {
+        method,
+        headers: {
+          apikey: syncConfig.key,
+          ...(body ? { 'Content-Type': 'application/json' } : {}),
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          ...headers,
+        },
+        body: body ? JSON.stringify(body) : undefined,
+        signal: AbortSignal.timeout(20000),
+      });
+      const text = await response.text();
+      let data = null;
+      try {
+        data = text ? JSON.parse(text) : null;
+      } catch (error) {
+        if (response.ok) throw new SyncError('Сервер прислал непонятный ответ.', response.status);
+      }
+      if (!response.ok) {
+        const details = new SyncError((data && (data.msg || data.message || data.error_description)) || `Ошибка ${response.status}`, response.status);
+        details.code = data && (data.error_code || data.code);
+        throw details;
+      }
+      return data;
+    }
+
+    function storeSession(answer) {
+      const session = {
+        accessToken: answer.access_token,
+        refreshToken: answer.refresh_token,
+        expiresAt: Date.now() + answer.expires_in * 1000,
+        userId: answer.user.id,
+        email: answer.user.email,
+      };
+      writeStored(sessionStorageKey, session);
+      return session;
+    }
+
+    async function getFreshSession(force = false) {
+      const session = readStored(sessionStorageKey);
+      if (!session || session.ended) return null;
+      if (!force && session.expiresAt - Date.now() > 60 * 1000) return session;
+      try {
+        const answer = await requestSupabase('/auth/v1/token?grant_type=refresh_token', {
+          method: 'POST',
+          body: { refresh_token: session.refreshToken },
+        });
+        // Пока ждали ответ, пользователь мог выйти.
+        if (!readStored(sessionStorageKey)) return null;
+        return storeSession(answer);
+      } catch (error) {
+        if (![400, 401, 403].includes(error.status)) throw error;
+        writeStored(sessionStorageKey, { ...session, ended: true });
+        return null;
+      }
+    }
+
+    async function pullRows(session, cursor) {
+      const rows = [];
+      // Запас в 30 секунд — чтобы не пропустить записи, сделанные одновременно с прошлой проверкой.
+      const since = cursor ? `&updated_at=gt.${encodeURIComponent(new Date(Date.parse(cursor) - 30000).toISOString())}` : '';
+      const pageSize = 500;
+      for (let offset = 0; ; offset += pageSize) {
+        const page = await requestSupabase(
+          `/rest/v1/tasks?select=id,data,deleted,updated_at&order=updated_at.asc,id.asc&limit=${pageSize}&offset=${offset}${since}`,
+          { token: session.accessToken },
+        );
+        rows.push(...page);
+        if (page.length < pageSize) return rows;
+      }
+    }
+
+    // Вносит изменения с сервера. false — сейчас нельзя, пользователь печатает в списке.
+    function applyRows(rows, state) {
+      const deleted = readStored(deletedStorageKey) || {};
+      const byId = new Map(tasks.map((task) => [task.id, task]));
+      const shadow = { ...state.shadow };
+      const revived = [];
+      const added = [];
+      const removed = new Set();
+      const changed = [];
+
+      const addTask = (task) => {
+        // О том, что прошло до появления задачи на этом устройстве, не напоминаем.
+        if (task.dueDate) {
+          const { moment, key } = getReminder(task);
+          if (moment <= new Date()) task.remindedOn = key;
+        }
+        added.push(task);
+        byId.set(task.id, task);
+      };
+
+      rows.forEach((row) => {
+        const local = byId.get(row.id);
+        const base = shadow[row.id];
+        if (row.deleted) {
+          if (local && base !== undefined && serializeTask(local) === base) removed.add(row.id);
+          delete shadow[row.id];
+          if (!local) revived.push(row.id);
+          return;
+        }
+        let remote;
+        try {
+          remote = normalizeTask({ ...row.data, id: row.id }, 0);
+        } catch (error) {
+          console.error('Пропущена некорректная задача с сервера:', row, error);
+          return;
+        }
+        const text = serializeTask(remote);
+        if (text === base) return;
+        shadow[row.id] = text;
+        if (local) {
+          const merged = mergeTask(base === undefined ? null : JSON.parse(base), local, remote);
+          if (serializeTask(merged) !== serializeTask(local)) changed.push([local, merged]);
+        } else {
+          // Новая задача или удалённая здесь, но изменённая на другом устройстве.
+          revived.push(row.id);
+          addTask(remote);
+        }
+      });
+
+      Object.keys(shadow).forEach((id) => {
+        if (!byId.has(id) && !deleted[id]) addTask(normalizeTask(JSON.parse(shadow[id]), 0));
+      });
+
+      if (added.length || removed.size || changed.length) {
+        if (isTypingInList()) return false;
+        changed.forEach(([task, merged]) => Object.assign(task, merged));
+        tasks = tasks.filter((task) => !removed.has(task.id)).concat(added);
+        if (!saveTasks(true)) throw new SyncError('Не удалось сохранить задачи в браузере.');
+        renderTasks();
+      }
+      if (revived.length) unmarkDeleted(revived);
+      state.shadow = shadow;
+      if (rows.length) state.cursor = rows[rows.length - 1].updated_at;
+      writeStored(syncStateKey, state);
+      return true;
+    }
+
+    async function pushChanges(session, state) {
+      const ids = new Set(tasks.map((task) => task.id));
+      const rows = tasks
+        .map((task) => ({ id: task.id, text: serializeTask(task) }))
+        .filter(({ id, text }) => state.shadow[id] !== text)
+        .concat(Object.keys(readStored(deletedStorageKey) || {}).filter((id) => !ids.has(id)).map((id) => ({ id, text: null })));
+      for (let start = 0; start < rows.length; start += 200) {
+        const part = rows.slice(start, start + 200);
+        await requestSupabase('/rest/v1/tasks?on_conflict=user_id,id', {
+          method: 'POST',
+          token: session.accessToken,
+          headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+          body: part.map(({ id, text }) => ({
+            user_id: session.userId,
+            id,
+            data: text === null ? null : JSON.parse(text),
+            deleted: text === null,
+          })),
+        });
+        if (!isSameUser(session)) return;
+        part.forEach(({ id, text }) => {
+          if (text === null) delete state.shadow[id];
+          else state.shadow[id] = text;
+        });
+        writeStored(syncStateKey, state);
+        unmarkDeleted(part.filter(({ text }) => text === null).map(({ id }) => id));
+      }
+    }
+
+    function isSameUser(session) {
+      const current = readStored(sessionStorageKey);
+      return Boolean(current) && current.userId === session.userId;
+    }
+
+    async function syncOnce() {
+      let session = await getFreshSession();
+      if (!session || savingBlocked) return savingBlocked ? 'blocked' : 'login';
+
+      // Другая вкладка могла сохранить задачи, а событие ещё не пришло.
+      if (localStorage.getItem(storageKey) !== null && localStorage.getItem(storageKey) !== JSON.stringify(tasks)) {
+        if (isTypingInList()) return 'busy';
+        tasks = loadTasks();
+        renderTasks();
+        if (savingBlocked) return 'blocked';
+      }
+
+      let state = readStored(syncStateKey);
+      if (!state || state.userId !== session.userId) state = { userId: session.userId, shadow: {}, cursor: null };
+      let rows;
+      try {
+        rows = await pullRows(session, state.cursor);
+      } catch (error) {
+        if (error.status !== 401) throw error;
+        session = await getFreshSession(true);
+        if (!session) return 'login';
+        rows = await pullRows(session, state.cursor);
+      }
+      if (!isSameUser(session)) return 'login';
+      if (!applyRows(rows, state)) return 'busy';
+      await pushChanges(session, state);
+      return 'done';
+    }
+
+    function showSync(text) {
+      const session = readStored(sessionStorageKey);
+      const active = Boolean(session) && !session.ended;
+      document.querySelector('#sync-panel').hidden = !syncAvailable;
+      document.querySelector('#sync-now').hidden = !active;
+      document.querySelector('#sync-logout').hidden = !session;
+      document.querySelector('#sync-login').hidden = active || !syncForm.hidden;
+      if (active) syncForm.hidden = true;
+      if (text) syncStatus.textContent = `☁ ${text}`;
+      else if (active) syncStatus.textContent = `☁ Синхронизация включена: ${session.email}`;
+      else syncStatus.textContent = session ? '☁ Вход устарел, войдите снова' : '☁ Войдите, чтобы видеть задачи на всех устройствах';
+    }
+
+    async function runSync() {
+      clearTimeout(syncTimer);
+      syncTimer = null;
+      if (!syncAvailable || !readStored(sessionStorageKey)) return;
+      if (syncRunning) {
+        syncAgain = true;
+        return;
+      }
+      syncRunning = true;
+      let result = null;
+      try {
+        // Одновременно синхронизируется только одна вкладка.
+        result = navigator.locks
+          ? await navigator.locks.request('task-planner-sync', { ifAvailable: true }, (lock) => (lock ? syncOnce() : 'busy'))
+          : await syncOnce();
+        if (result === 'done') showSync(`Синхронизировано в ${new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}`);
+        if (result === 'login') showSync();
+        if (result === 'blocked') showSync('Синхронизация остановлена: задачи в этом браузере повреждены');
+      } catch (error) {
+        console.error('Не удалось синхронизировать задачи:', error);
+        showSync(error.status
+          ? `Ошибка синхронизации: ${error.message}`
+          : 'Нет связи с сервером. Изменения сохранены здесь и отправятся позже');
+      } finally {
+        syncRunning = false;
+      }
+      if (result === 'busy') scheduleSync(5000);
+      else if (syncAgain) scheduleSync();
+      syncAgain = false;
+    }
+
+    function scheduleSync(delay = 1200) {
+      if (!syncAvailable) return;
+      clearTimeout(syncTimer);
+      syncTimer = setTimeout(runSync, delay);
+    }
+
+    syncForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const passwordInput = document.querySelector('#sync-password');
+      const submit = document.querySelector('#sync-submit');
+      submit.disabled = true;
+      showSync('Вхожу…');
+      try {
+        storeSession(await requestSupabase('/auth/v1/token?grant_type=password', {
+          method: 'POST',
+          body: { email: document.querySelector('#sync-email').value.trim(), password: passwordInput.value },
+        }));
+        passwordInput.value = '';
+        showSync('Загружаю задачи…');
+        await runSync();
+      } catch (error) {
+        console.error('Не удалось войти:', error);
+        if (error.code === 'invalid_credentials') showSync('Неверная почта или пароль');
+        else if (error.code === 'email_not_confirmed') showSync('Почта не подтверждена в Supabase');
+        else showSync(error.status ? `Не удалось войти: ${error.message}` : 'Нет связи с сервером');
+      } finally {
+        submit.disabled = false;
+      }
+    });
+
+    document.querySelector('#sync-login').addEventListener('click', () => {
+      syncForm.hidden = false;
+      showSync();
+      document.querySelector('#sync-email').focus();
+    });
+    document.querySelector('#sync-now').addEventListener('click', () => {
+      showSync('Синхронизация…');
+      runSync();
+    });
+    document.querySelector('#sync-logout').addEventListener('click', () => {
+      const session = readStored(sessionStorageKey);
+      [sessionStorageKey, syncStateKey, deletedStorageKey].forEach((key) => writeStored(key, null));
+      showSync('Вы вышли. Задачи остались на этом устройстве');
+      if (session && !session.ended) {
+        requestSupabase('/auth/v1/logout?scope=local', { method: 'POST', token: session.accessToken })
+          .catch((error) => console.error('Не удалось завершить сеанс на сервере:', error));
+      }
+    });
+
+    if (syncAvailable) {
+      window.setInterval(() => {
+        if (!document.hidden) runSync();
+      }, 30 * 1000);
+      window.addEventListener('focus', runSync);
+      window.addEventListener('online', runSync);
+      document.addEventListener('visibilitychange', () => {
+        // Перед сворачиванием отправляем то, что ещё ждёт отправки.
+        if (!document.hidden || syncTimer !== null) runSync();
+      });
+      window.addEventListener('storage', (event) => {
+        if (event.key === sessionStorageKey) showSync();
+      });
+    }
+
     try {
       applyTheme(localStorage.getItem(themeStorageKey) === 'dark');
     } catch (error) {
@@ -1673,6 +2124,8 @@
     dueDateInput.value = dateKey(new Date());
     renderTasks();
     checkReminders();
+    showSync();
+    runSync();
     window.setInterval(() => {
       refreshByTime();
       checkReminders();
