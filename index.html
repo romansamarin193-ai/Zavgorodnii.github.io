@@ -4,8 +4,6 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Задачник</title>
-  <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
   <style>
     :root {
       color-scheme: light;
@@ -13,9 +11,16 @@
       color: #293246;
       background: #eef1f6;
       font-synthesis: none;
+      --accent: #5b67d8;
+      --accent-hover: #4c58c5;
+      --accent-ring: rgb(91 103 216 / 18%);
+      --accent-text: #4f5fb9;
+      --accent-soft: #eef0ff;
+      --accent-soft-hover: #dfe3ff;
+      --accent-faint: #f3f5ff;
     }
 
-    * { box-sizing: border-box; } [hidden] { display: none !important; }
+    * { box-sizing: border-box; }
 
     body { margin: 0; min-height: 100vh; padding: 48px 20px; }
 
@@ -43,7 +48,7 @@
 
     input, select, button { font: inherit; }
 
-    input[type="text"], input[type="date"], input[type="search"], select {
+    input[type="text"], input[type="date"], input[type="time"], input[type="search"], select {
       min-height: 46px;
       padding: 0 12px;
       color: #293246;
@@ -52,9 +57,9 @@
       border-radius: 9px;
     }
 
-    input[type="text"]:focus, input[type="date"]:focus, input[type="search"]:focus, select:focus {
-      outline: 3px solid rgb(91 103 216 / 18%);
-      border-color: #5b67d8;
+    input[type="text"]:focus, input[type="date"]:focus, input[type="time"]:focus, input[type="search"]:focus, select:focus {
+      outline: 3px solid var(--accent-ring);
+      border-color: var(--accent);
     }
 
     button {
@@ -62,16 +67,16 @@
       padding: 0 18px;
       color: #fff;
       font-weight: 700;
-      background: #5b67d8;
+      background: var(--accent);
       border: 0;
       border-radius: 9px;
       cursor: pointer;
     }
 
-    button:hover { background: #4c58c5; }
+    button:hover { background: var(--accent-hover); }
 
     .notification-row { display: flex; align-items: center; gap: 14px; margin-top: 16px; }
-    .notification-button { min-height: 38px; padding: 0 12px; font-size: 12px; }
+    .notification-button { flex: none; min-height: 38px; padding: 0 12px; font-size: 12px; }
     .hint, #message { margin: 0; color: #8790a0; font-size: 12px; }
     #message { margin-top: 10px; }
 
@@ -87,8 +92,8 @@
     .backup-button { display: inline-flex; align-items: center; border-radius: 9px; font-weight: 700; cursor: pointer; }
     .theme-toggle:hover, .backup-button:hover { background: #e6e9f1; }
     .form-title { grid-column: span 2; }
-    .form-actions { display: flex; gap: 8px; }
-    .form-actions button { flex: 1; padding: 0 10px; }
+    .form-actions { display: flex; grid-column: 1 / -1; justify-content: flex-end; gap: 8px; }
+    .form-actions button { min-width: 160px; padding: 0 10px; }
     .toolbar { display: grid; grid-template-columns: minmax(160px, 1fr) repeat(3, minmax(120px, auto)); gap: 8px; margin-top: 24px; }
     .toolbar input, .toolbar select { min-width: 0; min-height: 40px; }
     .backup-row { display: flex; align-items: center; gap: 8px; margin-top: 20px; }
@@ -105,12 +110,12 @@
     .calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-top: 1px solid #e8ebf1; border-left: 1px solid #e8ebf1; }
     .calendar-weekday { padding: 9px 4px; color: #8790a0; font-size: 11px; text-align: center; border-right: 1px solid #e8ebf1; border-bottom: 1px solid #e8ebf1; }
     .calendar-day { min-width: 0; min-height: 88px; overflow: hidden; padding: 6px; color: #293246; background: #fff; border: 0; border-right: 1px solid #e8ebf1; border-bottom: 1px solid #e8ebf1; border-radius: 0; text-align: left; vertical-align: top; }
-    .calendar-day:hover { background: #f5f6ff; }
-    .calendar-day.selected { outline: 2px solid #5b67d8; outline-offset: -2px; }
+    .calendar-day:hover { background: var(--accent-faint); }
+    .calendar-day.selected { outline: 2px solid var(--accent); outline-offset: -2px; }
     .calendar-day.outside-month { color: #b6bdc9; background: #fafbfc; }
-    .calendar-day.today { background: #f0f2ff; }
+    .calendar-day.today { background: var(--accent-faint); }
     .calendar-day-number { display: block; margin-bottom: 4px; font-size: 12px; font-weight: 700; }
-    .calendar-task { display: block; width: 100%; max-width: 100%; height: 18px; line-height: 12px; overflow: hidden; margin-top: 3px; padding: 3px 4px; color: #5662bc; background: #e9ebff; border-radius: 4px; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+    .calendar-task { display: block; width: 100%; max-width: 100%; height: 18px; line-height: 12px; overflow: hidden; margin-top: 3px; padding: 3px 4px; color: var(--accent-text); background: var(--accent-soft); border-radius: 4px; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
     .calendar-task.done { color: #3f7a5b; background: #dff2e7; text-decoration: line-through; opacity: 0.82; }
     .calendar-task.overdue { color: #a53d36; background: #ffe9e5; }
     .selected-day-panel:not([hidden]) { margin-top: 14px; padding: 14px; background: #f7f8fb; border: 1px solid #e5e8ef; border-radius: 10px; }
@@ -120,11 +125,11 @@
     .add-for-day { min-height: 36px; padding: 0 12px; font-size: 12px; }
     .selected-day-list { padding: 0; margin: 10px 0 0; list-style: none; }
     .selected-day-item { display: flex; align-items: center; gap: 10px; min-height: 42px; border-top: 1px solid #e5e8ef; }
-    .selected-day-check { width: 19px; height: 19px; margin: 0; accent-color: #5b67d8; cursor: pointer; }
+    .selected-day-check { width: 19px; height: 19px; margin: 0; accent-color: var(--accent); cursor: pointer; }
     .selected-day-title { flex: 1; overflow-wrap: anywhere; font-size: 13px; font-weight: 650; }
     .selected-day-item.done .selected-day-title { color: #929aaa; text-decoration: line-through; }
     .selected-day-status { color: #8790a0; font-size: 11px; white-space: nowrap; }
-    .selected-day-edit { min-height: 30px; padding: 0 9px; color: #4f5fb9; background: #eef0ff; font-size: 11px; }
+    .selected-day-edit { min-height: 30px; padding: 0 9px; color: var(--accent-text); background: var(--accent-soft); font-size: 11px; }
     .selected-day-delete { min-height: 30px; padding: 0 9px; color: #b44d4d; background: #fff1f0; font-size: 11px; }
     .selected-day-empty { padding: 12px 0 2px; color: #8790a0; font-size: 12px; }
 
@@ -144,17 +149,42 @@
       align-items: center;
       gap: 12px;
       min-height: 64px;
-      border-bottom: 1px solid #f0f2f6;
     }
+
+    .task-item { border-bottom: 1px solid #f0f2f6; }
+    .task-group { margin-top: 18px; }
+    .task-group h3 { margin: 0; }
+    .task-group ul { padding: 0; margin: 0; list-style: none; }
+    .group-toggle { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 0 10px; color: #4a5368; background: #f3f5f9; font-size: 13px; text-align: left; }
+    .group-toggle:hover { background: #e9ecf3; }
+    .group-count { margin-left: auto; color: #6b7487; font-size: 12px; }
+    .task-group[data-group="overdue"] .group-toggle { color: #b13f37; background: #fff1ef; }
 
     .task input[type="checkbox"] {
       width: 19px;
       height: 19px;
-      accent-color: #5b67d8;
+      accent-color: var(--accent);
       cursor: pointer;
     }
 
-    .task-title { flex: 1; overflow-wrap: anywhere; font-size: 14px; font-weight: 650; }
+    .task-main { flex: 1; min-width: 0; padding: 8px 0; }
+    .task-title { display: block; overflow-wrap: anywhere; font-size: 14px; font-weight: 650; }
+    .details-toggle { min-height: 24px; margin-top: 3px; padding: 0; color: #6b7487; background: none; border-radius: 4px; font-size: 11px; font-weight: 600; text-align: left; }
+    .details-toggle:hover { color: var(--accent-text); background: none; }
+    .task-panel { margin: 0 0 14px 31px; padding: 12px 14px; background: #f7f8fb; border: 1px solid #e5e8ef; border-radius: 10px; }
+    .task-panel h3 { margin: 0 0 6px; font-size: 12px; }
+    .subtask-list { padding: 0; margin: 0; list-style: none; }
+    .subtask { display: flex; align-items: center; gap: 10px; min-height: 34px; }
+    .subtask input { flex: none; width: 17px; height: 17px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+    .subtask-title { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 13px; }
+    .subtask.done .subtask-title { color: #7d8698; text-decoration: line-through; }
+    .subtask-delete { min-height: 30px; padding: 0 10px; color: #b44d4d; background: none; font-size: 15px; }
+    .subtask-delete:hover { background: #ffe4e1; }
+    .subtask-form { display: flex; gap: 8px; margin: 6px 0 14px; }
+    .subtask-form input[type="text"] { flex: 1; min-width: 0; min-height: 38px; font-size: 13px; }
+    .subtask-form button { min-height: 38px; padding: 0 12px; font-size: 12px; }
+    .task-notes { display: block; width: 100%; min-height: 72px; padding: 9px 12px; color: #293246; background: #fff; border: 1px solid #dfe3eb; border-radius: 9px; font: inherit; font-size: 13px; line-height: 1.45; resize: vertical; }
+    .task-notes:focus { outline: 3px solid var(--accent-ring); border-color: var(--accent); }
     .task.done .task-title { color: #99a1af; text-decoration: line-through; }
     .task-due { color: #8790a0; font-size: 12px; white-space: nowrap; }
     .task.overdue .task-due { color: #c84b42; font-weight: 700; }
@@ -171,13 +201,33 @@
     .priority[data-priority="Низкий"] { background: #e7f2f1; }
     .priority[data-priority="Средний"] { background: #fff0d9; }
     .priority[data-priority="Высокий"] { background: #ffe9e5; }
-    .edit-task { min-height: 32px; padding: 0 9px; color: #4f5fb9; background: #eef0ff; font-size: 12px; }
-    .edit-task:hover { background: #dfe3ff; }
+    .edit-task { min-height: 32px; padding: 0 9px; color: var(--accent-text); background: var(--accent-soft); font-size: 12px; }
+    .edit-task:hover { background: var(--accent-soft-hover); }
     .delete-task { min-height: 32px; padding: 0 9px; color: #b44d4d; background: #fff1f0; font-size: 12px; }
     .delete-task:hover { background: #ffe4e1; }
     .cancel-edit { min-height: 46px; padding: 0 14px; color: #596174; background: #f1f3f8; }
     .cancel-edit:hover { background: #e6e9f1; }
     .empty { padding: 24px 0; color: #929aaa; text-align: center; }
+    .undo-toast:not([hidden]) {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      width: max-content;
+      max-width: calc(100% - 24px);
+      padding: 10px 10px 10px 16px;
+      color: #fff;
+      background: #293246;
+      border: 1px solid #46516a;
+      border-radius: 12px;
+      box-shadow: 0 12px 32px rgb(20 26 38 / 30%);
+      transform: translateX(-50%);
+    }
+    #undo-text { min-width: 0; overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+    #undo-delete { flex: none; min-height: 36px; padding: 0 14px; font-size: 13px; }
 
     @media (max-width: 560px) {
       body { padding: 20px 12px; }
@@ -185,7 +235,7 @@
       h1 { font-size: 26px; }
       form { grid-template-columns: 1fr 1fr; }
       form input[type="text"] { grid-column: 1 / -1; }
-      .form-actions { grid-column: 1 / -1; }
+      .form-actions button { flex: 1; min-width: 0; }
       .notification-row { align-items: flex-start; flex-direction: column; gap: 8px; }
       .stats { gap: 6px; }
       .stat-card { padding: 10px; }
@@ -193,13 +243,15 @@
       .calendar-day { min-height: 68px; padding: 4px; }
       .calendar-task { font-size: 9px; }
       .task { flex-wrap: wrap; gap: 8px; padding: 8px 0; }
-      .task-title { min-width: calc(100% - 44px); }
+      .task-main { min-width: calc(100% - 44px); padding: 0; }
+      .task-panel { margin-left: 0; }
       .task-due { margin-left: 26px; }
       .priority { padding: 0 8px; }
       .edit-task { padding: 0 7px; }
       .delete-task { padding: 0 7px; }
       form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .form-title { grid-column: 1 / -1; }
+      form select { padding: 0 6px; }
       .toolbar { grid-template-columns: 1fr 1fr; }
       .toolbar input { grid-column: 1 / -1; }
       .page-heading { align-items: center; }
@@ -217,13 +269,13 @@
     body.dark h1, body.dark h2, body.dark #calendar-month, body.dark .task-title { color: #eef2f8; }
     body.dark .hint, body.dark #message, body.dark .eyebrow, body.dark .stat-label,
     body.dark #task-count, body.dark .task-due, body.dark .task-repeat { color: #a4afc1; }
-    body.dark input[type="text"], body.dark input[type="date"], body.dark input[type="search"],
+    body.dark input[type="text"], body.dark input[type="date"], body.dark input[type="time"], body.dark input[type="search"],
     body.dark select, body.dark .stat-card, body.dark .calendar-day {
       color: #e7eaf0;
       background: #232e40;
       border-color: #3a4659;
     }
-    body.dark .calendar-grid, body.dark .calendar-weekday, body.dark .task { border-color: #354156; }
+    body.dark .calendar-grid, body.dark .calendar-weekday, body.dark .task-item { border-color: #354156; }
     body.dark .calendar-day.outside-month { color: #7f8ba0; background: #1b2433; }
     body.dark .calendar-day.today { background: #303657; }
     body.dark .calendar-day:hover { background: #35415a; }
@@ -231,6 +283,17 @@
     body.dark .theme-toggle, body.dark .backup-button { color: #e7eaf0; background: #303b50; }
     body.dark .theme-toggle:hover, body.dark .backup-button:hover { background: #3a4760; }
     body.dark .empty { color: #a4afc1; }
+    body.dark .group-toggle { color: #dfe4ee; background: #263145; }
+    body.dark .group-toggle:hover { background: #303b50; }
+    body.dark .group-count { color: #a4afc1; }
+    body.dark .task-group[data-group="overdue"] .group-toggle { color: #ffb4ad; background: #452e35; }
+    body.dark .details-toggle { color: #a4afc1; }
+    body.dark .details-toggle:hover { color: #d5d9ff; }
+    body.dark .task-panel { background: #202a3b; border-color: #3a4659; }
+    body.dark .task-notes { color: #e7eaf0; background: #232e40; border-color: #3a4659; }
+    body.dark .subtask.done .subtask-title { color: #97a1b2; }
+    body.dark .subtask-delete { color: #ffc0ba; }
+    body.dark .subtask-delete:hover { background: #573536; }
     body.dark .task.done .task-title { color: #97a1b2; }
     body.dark .calendar-task { color: #c7ccff; background: #3a417a; }
     body.dark .calendar-task.done { color: #bfe8cf; background: #315744; }
@@ -247,51 +310,105 @@
     body.dark .delete-task:hover { background: #704142; }
     body.dark .edit-task, body.dark .cancel-edit { color: #d5d9ff; background: #343c68; }
     body.dark .edit-task:hover, body.dark .cancel-edit:hover { background: #424c80; }
-    .account { margin: 0 0 20px; padding: 14px; background: #f6f7fb; border: 1px solid #e5e8ef; border-radius: 12px; }
-    .account-title { margin: 0 0 10px; font-size: 13px; font-weight: 700; color: #596174; }
-    .account-form { display: grid; grid-template-columns: 1fr 1fr auto auto; gap: 8px; }
-    .account-form input { min-height: 40px; padding: 0 12px; color: #293246; background: #fff; border: 1px solid #dfe3eb; border-radius: 9px; font: inherit; min-width: 0; }
-    .account-form button, .account-signed button { min-height: 40px; padding: 0 14px; font-size: 13px; }
-    .account-form .secondary, .account-signed button { color: #596174; background: #eceff5; }
-    .account-signed { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-    .account-status { margin: 0; font-size: 13px; color: #596174; overflow-wrap: anywhere; }
-    @media (max-width: 560px) {
-      .account-form { grid-template-columns: 1fr 1fr; }
-      .account-form input { grid-column: 1 / -1; }
+
+    /* Новогоднее оформление: включается классом festive с 1 декабря по 14 января. */
+    .heading-actions { display: flex; flex: none; gap: 8px; }
+    .festive-toggle { min-height: 38px; padding: 0 11px; background: #f1f3f8; font-size: 16px; }
+    .festive-toggle:hover { background: #e6e9f1; }
+    .festive-toggle[aria-pressed="false"] { filter: grayscale(1); opacity: .65; }
+    body.dark .festive-toggle { background: #303b50; }
+    body.dark .festive-toggle:hover { background: #3a4760; }
+    .festive-decor, .garland, .festive-note { display: none; }
+
+    body.festive {
+      --accent: #1f7a5a;
+      --accent-hover: #18664b;
+      --accent-ring: rgb(31 122 90 / 22%);
+      --accent-text: #2a628f;
+      --accent-soft: #e4f0f9;
+      --accent-soft-hover: #d2e5f4;
+      --accent-faint: #eef6fc;
+      background: linear-gradient(#9fc3de, #dcebf5) fixed;
     }
-    body.dark .account { background: #232e40; border-color: #3a4659; }
-    body.dark .account-title, body.dark .account-status { color: #a4afc1; }
-    body.dark .account-form input { color: #e7eaf0; background: #1b2433; border-color: #3a4659; }
-    body.dark .account-form .secondary, body.dark .account-signed button { color: #e7eaf0; background: #303b50; }
+    body.dark.festive { background: linear-gradient(#0a1428, #1b3050) fixed; }
+    body.festive main { position: relative; z-index: 1; padding-top: 62px; }
+    body.festive .festive-decor { position: fixed; inset: 0; z-index: 0; display: block; overflow: hidden; pointer-events: none; }
+    #snow { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .fir-trees { position: absolute; bottom: 0; width: 330px; height: 230px; }
+    .fir-trees.left { left: 0; }
+    .fir-trees.right { right: 0; transform: scaleX(-1); }
+    .festive-decor { --fir: #2c6b58; --fir-snow: #f4faff; }
+    .fir { fill: var(--fir); }
+    .fir-snow { fill: var(--fir-snow); }
+    .trunk { fill: #6b4a37; }
+    body.dark .festive-decor { --fir: #1d4a42; --fir-snow: #b9cde2; }
+
+    body.festive .garland { position: absolute; top: 0; right: 10px; left: 10px; display: flex; pointer-events: none; }
+    .garland svg { flex: 1 1 0; min-width: 0; overflow: visible; }
+    .garland path { fill: none; stroke: #2f5d4c; stroke-width: 2; }
+    .garland rect { fill: #2f5d4c; }
+    body.dark .garland path { stroke: #6f9a88; }
+    body.dark .garland rect { fill: #6f9a88; }
+    .garland .bulb { filter: drop-shadow(0 0 4px var(--bulb)); fill: var(--bulb); animation: twinkle 2.8s ease-in-out infinite; }
+    @keyframes twinkle { 50% { opacity: .4; } }
+
+    body.festive .festive-note { display: block; margin: 0 0 18px; padding: 10px 14px; color: #6b4a07; background: #fff5d9; border: 1px solid #f1dda3; border-radius: 10px; font-size: 13px; font-weight: 700; }
+    body.dark.festive .festive-note { color: #ffe3a0; background: #453a20; border-color: #65552d; }
+    body.festive [data-month-day="12-31"] .calendar-day-number::after { content: " 🎄"; }
+    body.festive [data-month-day="01-01"] .calendar-day-number::after { content: " 🎉"; }
+
+    @media (max-width: 560px) {
+      body.festive main { padding-top: 56px; }
+      .garland svg:nth-child(n + 4) { display: none; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .garland .bulb { animation: none; }
+    }
   </style>
 </head>
 <body>
+  <div class="festive-decor" aria-hidden="true">
+    <svg width="0" height="0" style="position: absolute">
+      <symbol id="fir-tree" viewBox="0 0 100 150">
+        <rect class="trunk" x="44" y="128" width="12" height="22"/>
+        <path class="fir" d="M50 58 L96 132 H4 Z"/>
+        <path class="fir" d="M50 30 L86 92 H14 Z"/>
+        <path class="fir" d="M50 4 L76 54 H24 Z"/>
+        <path class="fir-snow" d="M50 4 L62 27 Q56 23 50 29 Q44 23 38 27 Z"/>
+        <path class="fir-snow" d="M14 92 L23 77 Q30 86 38 80 Q34 92 14 92 Z"/>
+        <path class="fir-snow" d="M96 132 L85 114 Q78 124 68 118 Q74 132 96 132 Z"/>
+      </symbol>
+    </svg>
+    <svg class="fir-trees left" viewBox="0 0 330 230">
+      <use href="#fir-tree" x="-20" y="20" width="130" height="195"/>
+      <use href="#fir-tree" x="85" y="80" width="92" height="138"/>
+      <use href="#fir-tree" x="165" y="125" width="64" height="96"/>
+      <path class="fir-snow" d="M0 200 Q90 188 190 210 T330 230 H0 Z"/>
+    </svg>
+    <svg class="fir-trees right" viewBox="0 0 330 230">
+      <use href="#fir-tree" x="-30" y="45" width="112" height="168"/>
+      <use href="#fir-tree" x="65" y="65" width="102" height="153"/>
+      <use href="#fir-tree" x="160" y="140" width="54" height="81"/>
+      <path class="fir-snow" d="M0 202 Q90 190 190 211 T330 230 H0 Z"/>
+    </svg>
+    <canvas id="snow"></canvas>
+  </div>
   <main>
+    <div id="garland" class="garland" aria-hidden="true"></div>
     <p class="eyebrow">ПЛАНИРОВАНИЕ @Zavgorodnii_r@</p>
     <div class="page-heading">
       <h1>Мои задачи</h1>
-      <button id="theme-toggle" class="theme-toggle" type="button" aria-pressed="false">Тёмная тема</button>
+      <div class="heading-actions">
+        <button id="festive-toggle" class="festive-toggle" type="button" aria-label="Новогоднее оформление" title="Новогоднее оформление" hidden>🎄</button>
+        <button id="theme-toggle" class="theme-toggle" type="button" aria-pressed="false">Тёмная тема</button>
+      </div>
     </div>
-
-    <section id="account" class="account" aria-label="Синхронизация">
-      <div id="account-signed-out">
-        <p class="account-title">Войдите, чтобы задачи синхронизировались между ПК, телефоном и Telegram</p>
-        <form id="account-form" class="account-form" novalidate>
-          <input id="account-email" type="email" placeholder="Почта" autocomplete="email" aria-label="Почта" required>
-          <input id="account-password" type="password" placeholder="Пароль (от 6 символов)" autocomplete="current-password" aria-label="Пароль" required>
-          <button id="account-login" type="submit">Войти</button>
-          <button id="account-signup" class="secondary" type="button">Регистрация</button>
-        </form>
-      </div>
-      <div id="account-signed-in" class="account-signed" hidden>
-        <p id="account-status" class="account-status"></p>
-        <button id="account-logout" type="button">Выйти</button>
-      </div>
-    </section>
+    <p id="festive-note" class="festive-note"></p>
 
     <form id="task-form">
       <input id="task-title" class="form-title" type="text" placeholder="Например, подготовить отчёт" autocomplete="off" aria-label="Название задачи" required>
       <input id="task-due-date" type="date" aria-label="Срок выполнения" required>
+      <input id="task-due-time" type="time" aria-label="Время выполнения, необязательно" title="Время, необязательно">
       <select id="task-priority" aria-label="Важность задачи">
         <option value="Низкий">Низкая</option>
         <option value="Средний" selected>Средняя</option>
@@ -310,9 +427,12 @@
         <option value="monthly">Каждый месяц</option>
       </select>
       <select id="task-reminder" aria-label="Когда напомнить">
-        <option value="0">Напомнить в день срока</option>
-        <option value="1">Напомнить за день</option>
-        <option value="7">Напомнить за неделю</option>
+        <option value="0">🔔 Утром, 9:00</option>
+        <option value="1">🔔 За день, 9:00</option>
+        <option value="7">🔔 За неделю, 9:00</option>
+        <option value="m0" disabled>🔔 В срок</option>
+        <option value="m15" disabled>🔔 За 15 минут</option>
+        <option value="m60" disabled>🔔 За час</option>
       </select>
       <div class="form-actions">
         <button id="task-submit" type="submit">Добавить</button>
@@ -322,7 +442,7 @@
 
     <div class="notification-row">
       <button id="enable-notifications" class="notification-button" type="button">Включить уведомления</button>
-      <p class="hint">Напоминание придёт в выбранный день в 09:00, пока страница открыта.</p>
+      <p class="hint">Напоминания приходят, только пока страница открыта. Чтобы напомнить к точному часу, укажите время задачи.</p>
     </div>
     <p id="message" role="status"></p>
 
@@ -390,12 +510,18 @@
     <ul id="task-list" aria-live="polite"></ul>
   </main>
 
+  <div id="undo-toast" class="undo-toast" role="status" hidden>
+    <span id="undo-text"></span>
+    <button id="undo-delete" type="button">Вернуть</button>
+  </div>
+
   <script>
     const storageKey = 'task-list-html-v1';
     const priorities = ['Низкий', 'Средний', 'Высокий'];
     const form = document.querySelector('#task-form');
     const titleInput = document.querySelector('#task-title');
     const dueDateInput = document.querySelector('#task-due-date');
+    const dueTimeInput = document.querySelector('#task-due-time');
     const prioritySelect = document.querySelector('#task-priority');
     const categorySelect = document.querySelector('#task-category');
     const repeatSelect = document.querySelector('#task-repeat');
@@ -417,6 +543,7 @@
     const categories = ['Работа', 'Личное', 'Дом', 'Другое'];
     const recurrenceTypes = ['none', 'daily', 'weekly', 'monthly'];
     const allowedReminderDays = [0, 1, 7];
+    const allowedReminderMinutes = [0, 15, 60];
     const themeStorageKey = 'task-planner-theme-v1';
     const today = new Date();
     let displayedMonth = new Date(today.getFullYear(), today.getMonth(), 1);
@@ -439,6 +566,24 @@
       return parseDateKey(value).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
     }
 
+    function formatDue(task) {
+      return task.dueTime ? `${formatDate(task.dueDate)}, ${task.dueTime}` : formatDate(task.dueDate);
+    }
+
+    // Срок прошёл: без времени — на следующий день, со временем — сразу после него.
+    function isPastDue(dueDate, dueTime) {
+      const now = new Date();
+      const todayKey = dateKey(now);
+      if (dueDate !== todayKey) return dueDate < todayKey;
+      const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      return Boolean(dueTime) && dueTime < time;
+    }
+
+    // Внутри дня сначала задачи со временем, затем без него.
+    function compareTime(first, second) {
+      return (first.dueTime || '99:99').localeCompare(second.dueTime || '99:99');
+    }
+
     function normalizeTask(task, index) {
       if (!task || typeof task.title !== 'string' || typeof task.done !== 'boolean') {
         throw new Error('В файле резервной копии найдена некорректная задача.');
@@ -447,31 +592,52 @@
       if (task.dueDate && (!/^\d{4}-\d{2}-\d{2}$/.test(task.dueDate) || dateKey(parseDateKey(task.dueDate)) !== task.dueDate)) {
         throw new Error('У задачи указан некорректный срок.');
       }
+      const dueTime = task.dueTime ?? '';
+      if (dueTime !== '' && !/^([01]\d|2[0-3]):[0-5]\d$/.test(dueTime)) throw new Error('У задачи указано некорректное время.');
+      const notes = task.notes ?? '';
+      const subtasks = task.subtasks ?? [];
+      if (typeof notes !== 'string') throw new Error('У задачи некорректная заметка.');
+      if (!Array.isArray(subtasks) || subtasks.some((step) => !step || typeof step.title !== 'string' || typeof step.done !== 'boolean')) {
+        throw new Error('У задачи некорректные подзадачи.');
+      }
       return {
         ...task,
+        dueTime,
+        reminderMinutes: dueTime && allowedReminderMinutes.includes(task.reminderMinutes) ? task.reminderMinutes : null,
+        notes,
+        subtasks: subtasks.map((step) => ({ title: step.title, done: step.done })),
         id: String(task.id || `restored-${index}-${Date.now()}`),
         title: task.title.trim(),
         priority: priorities.includes(task.priority) ? task.priority : 'Средний',
         category: categories.includes(task.category) ? task.category : 'Другое',
         recurrence: recurrenceTypes.includes(task.recurrence) ? task.recurrence : 'none',
         reminderDays: allowedReminderDays.includes(Number(task.reminderDays)) ? Number(task.reminderDays) : 0,
+        recurrenceDay: Number.isInteger(task.recurrenceDay) && task.recurrenceDay >= 1 && task.recurrenceDay <= 31
+          ? task.recurrenceDay
+          : undefined,
         createdAt: Number.isFinite(task.createdAt) ? task.createdAt : 0,
       };
     }
 
     function isOverdue(task) {
-      return !task.done && task.dueDate && task.dueDate < dateKey(new Date());
+      return Boolean(!task.done && task.dueDate && isPastDue(task.dueDate, task.dueTime));
     }
 
     function toggleTaskDone(task, done) {
       task.done = done;
       if (task.done && task.recurrence !== 'none' && !task.nextOccurrenceId && task.dueDate) {
         const nextId = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+        // Исходное число месяца: без него 31-е после февраля навсегда стало бы 28-м.
+        const recurrenceDay = task.recurrence === 'monthly'
+          ? task.recurrenceDay || parseDateKey(task.dueDate).getDate()
+          : undefined;
         task.nextOccurrenceId = nextId;
         tasks.unshift({
           ...task,
           id: nextId,
-          dueDate: addRecurrenceDate(task.dueDate, task.recurrence),
+          dueDate: nextOccurrenceDate(task.dueDate, task.recurrence, recurrenceDay, task.dueTime),
+          recurrenceDay,
+          subtasks: task.subtasks.map((step) => ({ title: step.title, done: false })),
           done: false,
           createdAt: Date.now(),
           remindedOn: undefined,
@@ -483,304 +649,63 @@
       checkReminders();
     }
 
-    function loadTasks() {
+    // Сохраняет исходные данные отдельно, чтобы следующее сохранение их не уничтожило.
+    function keepDamagedCopy(raw) {
       try {
-        const saved = localStorage.getItem(storageKey);
+        const prefix = `${storageKey}-damaged-`;
+        const alreadyKept = Object.keys(localStorage)
+          .some((key) => key.startsWith(prefix) && localStorage.getItem(key) === raw);
+        if (!alreadyKept) localStorage.setItem(`${prefix}${Date.now()}`, raw);
+        return true;
+      } catch (error) {
+        console.error('Не удалось сохранить копию повреждённых данных:', error);
+        return false;
+      }
+    }
+
+    function loadTasks() {
+      let saved = null;
+      savingBlocked = false;
+      try {
+        saved = localStorage.getItem(storageKey);
         const parsed = saved ? JSON.parse(saved) : [];
         if (!Array.isArray(parsed)) throw new Error('В сохранённых данных ожидался список задач.');
-        return parsed.map(normalizeTask);
+        const loaded = [];
+        parsed.forEach((task, index) => {
+          try {
+            loaded.push(normalizeTask(task, index));
+          } catch (error) {
+            console.error('Пропущена повреждённая задача:', task, error);
+          }
+        });
+        const skipped = parsed.length - loaded.length;
+        if (skipped > 0) {
+          savingBlocked = !keepDamagedCopy(saved);
+          message.textContent = savingBlocked
+            ? `Повреждено задач: ${skipped}. Сохранение отключено, чтобы не потерять исходные данные.`
+            : `Повреждено задач: ${skipped}. Остальные загружены, копия исходных данных сохранена в браузере.`;
+        }
+        return loaded;
       } catch (error) {
         console.error('Не удалось загрузить список задач:', error);
-        message.textContent = 'Не удалось загрузить сохранённые задачи из браузера.';
+        savingBlocked = saved !== null && !keepDamagedCopy(saved);
+        message.textContent = saved !== null && !savingBlocked
+          ? 'Не удалось прочитать сохранённые задачи. Копия исходных данных сохранена в браузере.'
+          : 'Не удалось загрузить сохранённые задачи из браузера.';
         return [];
       }
     }
 
+    let savingBlocked = false;
     let tasks = loadTasks();
 
-    // ---- Синхронизация через Supabase ----
-    // Задачи хранятся в облачной базе Supabase (одна запись на пользователя),
-    // localStorage остаётся локальной копией, чтобы задачник работал и без входа.
-    // Изменения сливаются по каждой задаче: у задачи есть время последнего
-    // изменения (updatedAt), у удалённых задач — отметка об удалении. Поэтому
-    // правки с разных устройств не затирают друг друга.
-    const SUPABASE_URL = 'https://oxuajpnrygbtvuqvqnag.supabase.co';
-    const SUPABASE_KEY = 'sb_publishable_2p2CsWITX0BGUMQM_srEeg_ae6L0qU1';
-    const deletedKey = `${storageKey}-deleted`;
-    const deletedKeepMs = 90 * 24 * 60 * 60 * 1000;
-    const sb = window.supabase && typeof window.supabase.createClient === 'function'
-      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
-      : null;
-    let currentUser = null;
-    let syncTimer = null;
-    let syncRunning = false;
-    let syncQueued = false;
-
-    function readLocal(key) {
-      try { return localStorage.getItem(key); } catch (error) { return null; }
-    }
-
-    function writeLocal(key, value) {
-      try {
-        if (value === null) localStorage.removeItem(key);
-        else localStorage.setItem(key, value);
-      } catch (error) { /* не критично */ }
-    }
-
-    function isPlainObject(value) {
-      return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-    }
-
-    function taskVersion(task) {
-      return Number(task.updatedAt) || Number(task.createdAt) || 0;
-    }
-
-    // «Отпечаток» задачи без служебных полей: по нему видно, что задачу изменили.
-    function taskFingerprint(task) {
-      const { updatedAt, remindedOn, ...rest } = task;
-      return JSON.stringify(Object.keys(rest).sort().map((key) => [key, rest[key]]));
-    }
-
-    function pruneDeleted(map) {
-      const limit = Date.now() - deletedKeepMs;
-      const result = {};
-      Object.entries(map).forEach(([id, at]) => {
-        if (Number(at) > limit) result[id] = Number(at);
-      });
-      return result;
-    }
-
-    function loadDeleted() {
-      try {
-        const parsed = JSON.parse(readLocal(deletedKey) || '{}');
-        return isPlainObject(parsed) ? pruneDeleted(parsed) : {};
-      } catch (error) {
-        return {};
-      }
-    }
-
-    let deletedTasks = loadDeleted();
-    let savedFingerprints = new Map(tasks.map((task) => [task.id, taskFingerprint(task)]));
-
-    // Ставит время изменения на изменённые задачи и отметки на удалённые.
-    function stampChanges() {
-      const now = Date.now();
-      const currentIds = new Set();
-      tasks.forEach((task) => {
-        currentIds.add(task.id);
-        const fingerprint = taskFingerprint(task);
-        if (savedFingerprints.get(task.id) !== fingerprint) {
-          task.updatedAt = now;
-          savedFingerprints.set(task.id, fingerprint);
-          delete deletedTasks[task.id];
-        }
-      });
-      [...savedFingerprints.keys()].forEach((id) => {
-        if (!currentIds.has(id)) {
-          deletedTasks[id] = now;
-          savedFingerprints.delete(id);
-        }
-      });
-    }
-
-    function safeNormalizeList(list) {
-      if (!Array.isArray(list)) return [];
-      return list.flatMap((task, index) => {
-        try { return [normalizeTask(task, index)]; } catch (error) { return []; }
-      });
-    }
-
-    function mergeTaskLists(localList, localDeleted, remoteList, remoteDeleted) {
-      const deleted = { ...remoteDeleted };
-      Object.entries(localDeleted).forEach(([id, at]) => {
-        if (!(Number(deleted[id]) >= Number(at))) deleted[id] = Number(at);
-      });
-      const byId = new Map();
-      remoteList.forEach((task) => byId.set(task.id, task));
-      localList.forEach((task) => {
-        const other = byId.get(task.id);
-        if (!other || taskVersion(task) >= taskVersion(other)) byId.set(task.id, task);
-      });
-      const result = [...byId.values()].filter((task) => !(Number(deleted[task.id]) >= taskVersion(task)));
-      return { tasks: result, deleted: pruneDeleted(deleted) };
-    }
-
-    function listSignature(list, deleted) {
-      return JSON.stringify([
-        list.map((task) => `${task.id}|${taskVersion(task)}|${taskFingerprint(task)}`).sort(),
-        Object.keys(deleted).sort(),
-      ]);
-    }
-
-    function setSyncStatus(text) {
-      const status = document.querySelector('#account-status');
-      if (status && currentUser) status.textContent = `${currentUser.email} — ${text}`;
-    }
-
-    function applyMergedLocally(merged) {
-      tasks = merged.tasks;
-      deletedTasks = merged.deleted;
-      savedFingerprints = new Map(tasks.map((task) => [task.id, taskFingerprint(task)]));
-      writeLocal(storageKey, JSON.stringify(tasks));
-      writeLocal(deletedKey, JSON.stringify(deletedTasks));
-      if (editingTaskId && !tasks.some((task) => task.id === editingTaskId)) resetTaskForm();
-      renderTasks();
-      checkReminders();
-    }
-
-    // Один проход синхронизации: забрать облако, слить с локальным, сохранить
-    // результат и там, и там. Запись в облако идёт только если с момента чтения
-    // никто другой не успел сохранить (сравнение по updated_at), иначе повтор.
-    async function syncOnce() {
-      if (!sb || !currentUser) return;
-      const userId = currentUser.id;
-      for (let attempt = 0; attempt < 4; attempt += 1) {
-        const { data, error } = await sb.from('user_tasks')
-          .select('tasks, deleted, updated_at').eq('user_id', userId).maybeSingle();
-        if (error) throw error;
-        if (!currentUser || currentUser.id !== userId) return;
-
-        const remoteTasks = data ? safeNormalizeList(data.tasks) : [];
-        const remoteDeleted = data && isPlainObject(data.deleted) ? data.deleted : {};
-        const merged = mergeTaskLists(tasks, deletedTasks, remoteTasks, remoteDeleted);
-        const mergedSignature = listSignature(merged.tasks, merged.deleted);
-        if (mergedSignature !== listSignature(tasks, deletedTasks)) applyMergedLocally(merged);
-        if (data && mergedSignature === listSignature(remoteTasks, remoteDeleted)) return;
-
-        const row = {
-          user_id: userId,
-          tasks: merged.tasks,
-          deleted: merged.deleted,
-          updated_at: Math.max(Date.now(), data ? Number(data.updated_at) + 1 : 0),
-        };
-        const result = data
-          ? await sb.from('user_tasks').update(row)
-            .eq('user_id', userId).eq('updated_at', data.updated_at).select('user_id')
-          : await sb.from('user_tasks').insert(row).select('user_id');
-        if (result.error && result.error.code !== '23505') throw result.error;
-        if (!result.error && Array.isArray(result.data) && result.data.length > 0) return;
-        // Другое устройство сохранило раньше нас — повторяем с его данными.
-      }
-      throw new Error('Не удалось сохранить: данные одновременно меняются на другом устройстве.');
-    }
-
-    function runSync() {
-      if (!sb || !currentUser) return;
-      if (syncRunning) {
-        syncQueued = true;
-        return;
-      }
-      syncRunning = true;
-      syncOnce()
-        .then(() => setSyncStatus('синхронизировано'))
-        .catch((error) => {
-          console.error('Не удалось синхронизировать задачи:', error);
-          setSyncStatus('нет связи, задачи сохранены на этом устройстве');
-        })
-        .finally(() => {
-          syncRunning = false;
-          if (syncQueued) {
-            syncQueued = false;
-            runSync();
-          }
-        });
-    }
-
-    function requestSync(delay = 0) {
-      if (!sb || !currentUser) return;
-      clearTimeout(syncTimer);
-      syncTimer = setTimeout(runSync, delay);
-    }
-
-    function renderAccount() {
-      document.querySelector('#account-signed-out').hidden = Boolean(currentUser);
-      document.querySelector('#account-signed-in').hidden = !currentUser;
-      if (currentUser) setSyncStatus('синхронизация…');
-    }
-
-    function authErrorText(error) {
-      const text = String(error && error.message || error);
-      if (/invalid login credentials/i.test(text)) return 'Неверная почта или пароль.';
-      if (/email not confirmed/i.test(text)) return 'Почта не подтверждена. Откройте письмо от Supabase и нажмите ссылку.';
-      if (/already registered/i.test(text)) return 'Такая почта уже зарегистрирована — нажмите «Войти».';
-      if (/at least 6/i.test(text)) return 'Пароль должен быть не короче 6 символов.';
-      if (/rate limit/i.test(text)) return 'Слишком много попыток. Подождите немного и попробуйте снова.';
-      return `Ошибка: ${text}`;
-    }
-
-    function accountCredentials() {
-      const email = document.querySelector('#account-email').value.trim();
-      const password = document.querySelector('#account-password').value;
-      if (!email || !password) {
-        message.textContent = 'Введите почту и пароль.';
-        return null;
-      }
-      return { email, password };
-    }
-
-    function setupAccount() {
-      if (!sb) {
-        document.querySelector('#account').hidden = true;
-        return;
-      }
-      document.querySelector('#account-form').addEventListener('submit', async (event) => {
-        event.preventDefault();
-        const credentials = accountCredentials();
-        if (!credentials) return;
-        message.textContent = 'Входим…';
-        const { error } = await sb.auth.signInWithPassword(credentials);
-        message.textContent = error ? authErrorText(error) : 'Вы вошли. Задачи синхронизируются.';
-        if (!error) document.querySelector('#account-password').value = '';
-      });
-      document.querySelector('#account-signup').addEventListener('click', async () => {
-        const credentials = accountCredentials();
-        if (!credentials) return;
-        message.textContent = 'Регистрируем…';
-        const { data, error } = await sb.auth.signUp({
-          ...credentials,
-          options: { emailRedirectTo: window.location.origin + window.location.pathname },
-        });
-        if (error) message.textContent = authErrorText(error);
-        else if (!data.session) message.textContent = 'Готово! Мы отправили письмо — подтвердите почту по ссылке, затем нажмите «Войти».';
-        else message.textContent = 'Аккаунт создан, вы вошли.';
-      });
-      document.querySelector('#account-logout').addEventListener('click', async () => {
-        await sb.auth.signOut();
-        message.textContent = 'Вы вышли. Задачи остались на этом устройстве.';
-      });
-      sb.auth.onAuthStateChange((event, session) => {
-        const user = session ? session.user : null;
-        const changed = (user && user.id) !== (currentUser && currentUser.id);
-        currentUser = user;
-        if (changed) {
-          renderAccount();
-          if (currentUser) requestSync(0);
-        }
-      });
-      const syncWhenVisible = () => {
-        if (document.visibilityState === 'visible') requestSync(0);
-      };
-      document.addEventListener('visibilitychange', syncWhenVisible);
-      window.addEventListener('focus', syncWhenVisible);
-      window.addEventListener('pageshow', syncWhenVisible);
-      window.addEventListener('online', syncWhenVisible);
-      if (window.Telegram && window.Telegram.WebApp && typeof window.Telegram.WebApp.onEvent === 'function') {
-        try { window.Telegram.WebApp.onEvent('activated', syncWhenVisible); } catch (error) { /* старая версия */ }
-      }
-      window.setInterval(() => {
-        if (document.visibilityState === 'visible' && !syncRunning) runSync();
-      }, 10 * 1000);
-    }
-
     function saveTasks() {
+      if (savingBlocked) {
+        message.textContent = 'Изменения не сохранены: в браузере не хватает места для копии повреждённых данных.';
+        return false;
+      }
       try {
-        stampChanges();
         localStorage.setItem(storageKey, JSON.stringify(tasks));
-        writeLocal(deletedKey, JSON.stringify(deletedTasks));
-        if (currentUser) {
-          setSyncStatus('сохранение…');
-          requestSync(500);
-        }
         return true;
       } catch (error) {
         console.error('Не удалось сохранить список задач:', error);
@@ -789,12 +714,45 @@
       }
     }
 
+    // Напоминания «ко времени» доступны, только когда время указано.
+    let timedReminder = 'm0';
+
+    function updateReminderOptions() {
+      [...reminderSelect.options].forEach((option) => {
+        if (option.value.startsWith('m')) option.disabled = !dueTimeInput.value;
+      });
+    }
+
+    function handleTimeInput() {
+      const hadTime = !reminderSelect.querySelector('[value="m0"]').disabled;
+      const hasTime = Boolean(dueTimeInput.value);
+      updateReminderOptions();
+      if (hasTime && !hadTime && reminderSelect.value === '0') reminderSelect.value = timedReminder;
+      if (!hasTime && reminderSelect.value.startsWith('m')) {
+        timedReminder = reminderSelect.value;
+        reminderSelect.value = '0';
+      }
+    }
+
+    function readReminder() {
+      const isTimed = Boolean(dueTimeInput.value) && reminderSelect.value.startsWith('m');
+      return {
+        reminderDays: isTimed ? 0 : Number(reminderSelect.value),
+        reminderMinutes: isTimed ? Number(reminderSelect.value.slice(1)) : null,
+      };
+    }
+
+    dueTimeInput.addEventListener('input', handleTimeInput);
+
     function resetTaskForm(focusTitle = false) {
       editingTaskId = null;
       form.reset();
       prioritySelect.value = 'Средний';
       categorySelect.value = 'Работа';
       repeatSelect.value = 'none';
+      dueTimeInput.value = '';
+      timedReminder = 'm0';
+      updateReminderOptions();
       reminderSelect.value = '0';
       dueDateInput.value = dateKey(new Date());
       submitButton.textContent = 'Добавить';
@@ -804,11 +762,55 @@
 
     function deleteTask(task) {
       if (editingTaskId === task.id) resetTaskForm();
-      tasks = tasks.filter((itemTask) => itemTask.id !== task.id);
+      const index = tasks.findIndex((itemTask) => itemTask.id === task.id);
+      if (index === -1) return;
+      const [removed] = tasks.splice(index, 1);
       const saved = saveTasks();
       renderTasks();
-      if (saved) message.textContent = 'Задача удалена.';
+      if (saved) message.textContent = '';
+      recentlyDeleted.push({ task: removed, index });
+      undoText.textContent = recentlyDeleted.length === 1
+        ? `Удалена задача «${removed.title}»`
+        : `Удалено задач: ${recentlyDeleted.length}`;
+      undoToast.hidden = false;
+      startUndoTimer();
     }
+
+    // Задачи, удалённые за время показа панели: «Вернуть» восстанавливает их все.
+    const undoDelay = 8000;
+    const undoToast = document.querySelector('#undo-toast');
+    const undoText = document.querySelector('#undo-text');
+    let recentlyDeleted = [];
+    let undoTimer = null;
+
+    function startUndoTimer() {
+      clearTimeout(undoTimer);
+      undoTimer = setTimeout(hideUndo, undoDelay);
+    }
+
+    function hideUndo() {
+      clearTimeout(undoTimer);
+      recentlyDeleted = [];
+      undoToast.hidden = true;
+    }
+
+    function undoDelete() {
+      const restored = recentlyDeleted.filter((entry) => !tasks.some((task) => task.id === entry.task.id));
+      // В обратном порядке, чтобы каждая задача вернулась на прежнее место.
+      restored.reverse().forEach(({ task, index }) => tasks.splice(index, 0, task));
+      hideUndo();
+      const saved = saveTasks();
+      renderTasks();
+      if (saved) message.textContent = restored.length > 1 ? 'Задачи восстановлены.' : 'Задача восстановлена.';
+      checkReminders();
+    }
+
+    document.querySelector('#undo-delete').addEventListener('click', undoDelete);
+    // Пока курсор или фокус на панели, она не исчезает.
+    ['mouseenter', 'focusin'].forEach((name) => undoToast.addEventListener(name, () => clearTimeout(undoTimer)));
+    ['mouseleave', 'focusout'].forEach((name) => undoToast.addEventListener(name, () => {
+      if (!undoToast.hidden) startUndoTimer();
+    }));
 
     function beginEditTask(task) {
       editingTaskId = task.id;
@@ -817,7 +819,10 @@
       prioritySelect.value = task.priority;
       categorySelect.value = task.category;
       repeatSelect.value = task.recurrence;
-      reminderSelect.value = String(task.reminderDays || 0);
+      dueTimeInput.value = task.dueTime;
+      timedReminder = 'm0';
+      updateReminderOptions();
+      reminderSelect.value = task.reminderMinutes === null ? String(task.reminderDays || 0) : `m${task.reminderMinutes}`;
       submitButton.textContent = 'Сохранить';
       cancelEditButton.hidden = false;
       message.textContent = `Редактирование задачи «${task.title}».`;
@@ -833,12 +838,19 @@
       button.setAttribute('aria-pressed', String(isDark));
     }
 
-    function addRecurrenceDate(value, recurrence) {
+    // Ближайшая дата повтора после текущего срока, которая ещё не просрочена.
+    function nextOccurrenceDate(value, recurrence, recurrenceDay, dueTime) {
+      let next = addRecurrenceDate(value, recurrence, recurrenceDay);
+      while (isPastDue(next, dueTime)) next = addRecurrenceDate(next, recurrence, recurrenceDay);
+      return next;
+    }
+
+    function addRecurrenceDate(value, recurrence, recurrenceDay) {
       const date = parseDateKey(value);
       if (recurrence === 'daily') date.setDate(date.getDate() + 1);
       if (recurrence === 'weekly') date.setDate(date.getDate() + 7);
       if (recurrence === 'monthly') {
-        const day = date.getDate();
+        const day = recurrenceDay || date.getDate();
         const year = date.getFullYear();
         const month = date.getMonth() + 1;
         const lastDay = new Date(year, month + 1, 0).getDate();
@@ -887,6 +899,7 @@
         const dayButton = document.createElement('button');
         dayButton.type = 'button';
         dayButton.className = 'calendar-day';
+        dayButton.dataset.monthDay = key.slice(5);
         if (date.getMonth() !== displayedMonth.getMonth()) dayButton.classList.add('outside-month');
         if (key === dateKey(new Date())) dayButton.classList.add('today');
         if (key === selectedCalendarDate) dayButton.classList.add('selected');
@@ -910,11 +923,11 @@
         number.textContent = date.getDate();
         dayButton.append(number);
 
-        const dueTasks = tasks.filter((task) => task.dueDate === key);
+        const dueTasks = tasks.filter((task) => task.dueDate === key).sort(compareTime);
         dueTasks.slice(0, 2).forEach((task) => {
           const taskLabel = document.createElement('span');
           taskLabel.className = `calendar-task${task.done ? ' done' : isOverdue(task) ? ' overdue' : ''}`;
-          taskLabel.textContent = task.done ? `✓ ${task.title}` : task.title;
+          taskLabel.textContent = `${task.done ? '✓ ' : ''}${task.dueTime ? `${task.dueTime} ` : ''}${task.title}`;
           dayButton.append(taskLabel);
         });
 
@@ -943,7 +956,7 @@
         month: 'long',
         year: 'numeric',
       });
-      const dayTasks = tasks.filter((task) => task.dueDate === selectedCalendarDate);
+      const dayTasks = tasks.filter((task) => task.dueDate === selectedCalendarDate).sort(compareTime);
       document.querySelector('#selected-day-count').textContent = `${dayTasks.length} ${taskWord(dayTasks.length)}`;
       selectedDayList.replaceChildren();
 
@@ -968,11 +981,12 @@
 
         const title = document.createElement('span');
         title.className = 'selected-day-title';
-        title.textContent = task.title;
+        title.textContent = task.dueTime ? `${task.dueTime} · ${task.title}` : task.title;
 
         const status = document.createElement('span');
         status.className = 'selected-day-status';
         status.textContent = task.done ? 'Выполнена' : isOverdue(task) ? 'Просрочена' : 'Не выполнена';
+        if (task.subtasks.length > 0) status.textContent += ` · ${subtaskProgress(task)}`;
 
         const priority = document.createElement('span');
         priority.className = 'task-category';
@@ -997,7 +1011,310 @@
       });
     }
 
+    // Раскрытые задачи: блок остаётся открытым после перерисовки списка.
+    const expandedTasks = new Set();
+
+    function subtaskProgress(task) {
+      return `${task.subtasks.filter((step) => step.done).length}/${task.subtasks.length}`;
+    }
+
+    function updateDetailsToggle(button, task) {
+      const parts = [];
+      if (task.subtasks.length > 0) parts.push(`Подзадачи: ${subtaskProgress(task)}`);
+      if (task.notes.trim()) parts.push('Заметка');
+      const isOpen = expandedTasks.has(task.id);
+      button.textContent = `${isOpen ? '▾' : '▸'} ${parts.join(' · ') || 'Подзадачи и заметка'}`;
+      button.setAttribute('aria-expanded', String(isOpen));
+    }
+
+    function createTaskPanel(task, onChange) {
+      const panel = document.createElement('div');
+      panel.className = 'task-panel';
+
+      const stepsHeading = document.createElement('h3');
+      stepsHeading.textContent = 'Подзадачи';
+      const steps = document.createElement('ul');
+      steps.className = 'subtask-list';
+
+      function commit() {
+        saveTasks();
+        onChange();
+      }
+
+      function renderSteps() {
+        steps.replaceChildren(...task.subtasks.map((step) => {
+          const item = document.createElement('li');
+          item.className = `subtask${step.done ? ' done' : ''}`;
+
+          const checkbox = document.createElement('input');
+          checkbox.type = 'checkbox';
+          checkbox.checked = step.done;
+          checkbox.setAttribute('aria-label', `Выполнено: ${step.title}`);
+          checkbox.addEventListener('change', () => {
+            step.done = checkbox.checked;
+            item.classList.toggle('done', step.done);
+            commit();
+          });
+
+          const title = document.createElement('span');
+          title.className = 'subtask-title';
+          title.textContent = step.title;
+
+          const deleteButton = document.createElement('button');
+          deleteButton.type = 'button';
+          deleteButton.className = 'subtask-delete';
+          deleteButton.textContent = '×';
+          deleteButton.title = 'Удалить подзадачу';
+          deleteButton.setAttribute('aria-label', `Удалить подзадачу: ${step.title}`);
+          deleteButton.addEventListener('click', () => {
+            task.subtasks = task.subtasks.filter((other) => other !== step);
+            renderSteps();
+            commit();
+          });
+
+          item.append(checkbox, title, deleteButton);
+          return item;
+        }));
+      }
+
+      const addForm = document.createElement('form');
+      addForm.className = 'subtask-form';
+      const addInput = document.createElement('input');
+      addInput.type = 'text';
+      addInput.placeholder = 'Новая подзадача';
+      addInput.autocomplete = 'off';
+      addInput.setAttribute('aria-label', `Новая подзадача для: ${task.title}`);
+      const addButton = document.createElement('button');
+      addButton.type = 'submit';
+      addButton.textContent = 'Добавить';
+      addForm.append(addInput, addButton);
+      addForm.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const title = addInput.value.trim();
+        if (title) {
+          task.subtasks.push({ title, done: false });
+          addInput.value = '';
+          renderSteps();
+          commit();
+        }
+        addInput.focus();
+      });
+
+      const notesHeading = document.createElement('h3');
+      notesHeading.textContent = 'Заметка';
+      const notes = document.createElement('textarea');
+      notes.className = 'task-notes';
+      notes.placeholder = 'Детали, ссылки, что не забыть. Сохраняется автоматически.';
+      notes.value = task.notes;
+      notes.setAttribute('aria-label', `Заметка к задаче: ${task.title}`);
+      notes.addEventListener('input', () => {
+        task.notes = notes.value;
+        commit();
+      });
+
+      renderSteps();
+      panel.append(stepsHeading, steps, addForm, notesHeading, notes);
+      return panel;
+    }
+
+    const festiveStorageKey = 'task-planner-festive-v1';
+    const festiveToggle = document.querySelector('#festive-toggle');
+    const snowCanvas = document.querySelector('#snow');
+    const calmMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let festiveEnabled = true;
+    let snowFrame = null;
+    let snowflakes = [];
+
+    function dayWord(value) {
+      const lastTwo = value % 100;
+      const last = value % 10;
+      if (lastTwo >= 11 && lastTwo <= 14) return 'дней';
+      if (last === 1) return 'день';
+      return last >= 2 && last <= 4 ? 'дня' : 'дней';
+    }
+
+    function festiveText(now) {
+      if (now.getMonth() === 0) return `🎉 С Новым ${now.getFullYear()} годом! Пусть всё задуманное получится.`;
+      if (now.getDate() === 31) return '🥂 Новый год уже сегодня ночью!';
+      const days = 32 - now.getDate();
+      return `🎁 До Нового года: ${days} ${dayWord(days)}`;
+    }
+
+    // Сезон — с 1 декабря по 14 января, в остальное время оформление обычное.
+    function updateFestive() {
+      const now = new Date();
+      const inSeason = now.getMonth() === 11 || (now.getMonth() === 0 && now.getDate() <= 14);
+      const active = inSeason && festiveEnabled;
+      festiveToggle.hidden = !inSeason;
+      festiveToggle.setAttribute('aria-pressed', String(active));
+      document.body.classList.toggle('festive', active);
+      document.querySelector('#festive-note').textContent = active ? festiveText(now) : '';
+      if (active && snowFrame === null) startSnow();
+      if (!active) stopSnow();
+    }
+
+    function buildGarland() {
+      const colors = ['#e5484d', '#f5b942', '#36a269', '#4a90d9'];
+      const bulbs = [[20, 14], [60, 22], [100, 14]];
+      document.querySelector('#garland').innerHTML = Array.from({ length: 7 }, (_, part) => `
+        <svg viewBox="0 0 120 44"><path d="M0 4 Q60 40 120 4"/>${bulbs.map(([x, y], index) => {
+          const number = part * bulbs.length + index;
+          return `<rect x="${x - 3}" y="${y - 1}" width="6" height="5"/>
+            <ellipse class="bulb" cx="${x}" cy="${y + 11}" rx="5" ry="8" style="--bulb: ${colors[number % colors.length]}; animation-delay: ${-(number * 0.7) % 2.8}s"/>`;
+        }).join('')}</svg>`).join('');
+    }
+
+    function resizeSnow() {
+      const ratio = window.devicePixelRatio || 1;
+      snowCanvas.width = window.innerWidth * ratio;
+      snowCanvas.height = window.innerHeight * ratio;
+      snowCanvas.getContext('2d').scale(ratio, ratio);
+      const amount = Math.min(110, Math.round(window.innerWidth / 11));
+      snowflakes = Array.from({ length: amount }, () => ({
+        x: Math.random() * window.innerWidth,
+        y: Math.random() * window.innerHeight,
+        radius: 1 + Math.random() * 2.6,
+        phase: Math.random() * Math.PI * 2,
+      }));
+    }
+
+    function drawSnow(seconds) {
+      const context = snowCanvas.getContext('2d');
+      const width = window.innerWidth;
+      const height = window.innerHeight;
+      context.clearRect(0, 0, width, height);
+      context.fillStyle = 'rgb(255 255 255 / 85%)';
+      snowflakes.forEach((flake) => {
+        flake.phase += seconds;
+        flake.y += (12 + flake.radius * 14) * seconds;
+        flake.x += Math.sin(flake.phase) * 10 * seconds;
+        if (flake.y > height + 5) {
+          flake.y = -5;
+          flake.x = Math.random() * width;
+        }
+        context.beginPath();
+        context.arc(flake.x, flake.y, flake.radius, 0, Math.PI * 2);
+        context.fill();
+      });
+    }
+
+    function startSnow() {
+      resizeSnow();
+      // При отключённой в системе анимации снег неподвижен.
+      if (calmMotion.matches) {
+        drawSnow(0);
+        snowFrame = 0;
+        return;
+      }
+      let previous = performance.now();
+      const step = (time) => {
+        drawSnow(Math.min(Math.max(time - previous, 0) / 1000, 0.1));
+        previous = time;
+        snowFrame = requestAnimationFrame(step);
+      };
+      snowFrame = requestAnimationFrame(step);
+    }
+
+    function stopSnow() {
+      if (snowFrame !== null) cancelAnimationFrame(snowFrame);
+      snowFrame = null;
+    }
+
+    function restartSnow() {
+      if (!document.body.classList.contains('festive')) return;
+      stopSnow();
+      startSnow();
+    }
+
+    window.addEventListener('resize', restartSnow);
+    calmMotion.addEventListener('change', restartSnow);
+    festiveToggle.addEventListener('click', () => {
+      festiveEnabled = !festiveEnabled;
+      updateFestive();
+      try {
+        localStorage.setItem(festiveStorageKey, festiveEnabled ? 'on' : 'off');
+      } catch (error) {
+        console.error('Не удалось сохранить настройку оформления:', error);
+        message.textContent = 'Не удалось сохранить настройку оформления.';
+      }
+    });
+
+    const taskGroups = [
+      ['overdue', 'Просрочено'],
+      ['today', 'Сегодня'],
+      ['tomorrow', 'Завтра'],
+      ['later', 'Позже'],
+      ['undated', 'Без срока'],
+      ['done', 'Выполненные'],
+    ];
+    const collapsedGroups = new Set(['done']);
+    let renderedState = '';
+
+    function taskGroup(task) {
+      if (task.done) return 'done';
+      if (!task.dueDate) return 'undated';
+      if (isOverdue(task)) return 'overdue';
+      const now = new Date();
+      if (task.dueDate === dateKey(now)) return 'today';
+      const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+      return task.dueDate === dateKey(tomorrow) ? 'tomorrow' : 'later';
+    }
+
+    // Добавляет группу в список и возвращает элемент для её задач.
+    function createGroup(key, label, size) {
+      // При поиске и фильтре «Выполненные» найденное не должно прятаться в свёрнутой группе.
+      const forceOpen = key === 'done' && (filterSelect.value === 'done' || searchInput.value.trim() !== '');
+      let isOpen = forceOpen || !collapsedGroups.has(key);
+
+      const group = document.createElement('li');
+      group.className = 'task-group';
+      group.dataset.group = key;
+      const heading = document.createElement('h3');
+      const toggle = document.createElement('button');
+      toggle.type = 'button';
+      toggle.className = 'group-toggle';
+      const name = document.createElement('span');
+      const amount = document.createElement('span');
+      amount.className = 'group-count';
+      amount.textContent = size;
+      const items = document.createElement('ul');
+
+      function update() {
+        name.textContent = `${isOpen ? '▾' : '▸'} ${label}`;
+        toggle.setAttribute('aria-expanded', String(isOpen));
+        items.hidden = !isOpen;
+      }
+      toggle.addEventListener('click', () => {
+        isOpen = !isOpen;
+        if (isOpen) collapsedGroups.delete(key);
+        else collapsedGroups.add(key);
+        update();
+      });
+
+      update();
+      toggle.append(name, amount);
+      heading.append(toggle);
+      group.append(heading, items);
+      list.append(group);
+      return items;
+    }
+
+    function timeState() {
+      return `${dateKey(new Date())} ${tasks.filter(isOverdue).map((task) => task.id).join()}`;
+    }
+
+    // Наступил новый день или у задачи вышло время — задачи переходят в другие группы.
+    function refreshByTime() {
+      updateFestive();
+      if (renderedState === timeState()) return;
+      // Не перерисовываем список, пока в нём вводят текст: обновится при следующей проверке.
+      const active = document.activeElement;
+      if (list.contains(active) && active.matches('input[type="text"], textarea')) return;
+      renderTasks();
+    }
+
     function renderTasks() {
+      renderedState = timeState();
       list.replaceChildren();
       renderStats();
       renderCalendar();
@@ -1006,7 +1323,7 @@
       const query = searchInput.value.trim().toLocaleLowerCase('ru-RU');
       const todayKey = dateKey(new Date());
       const visibleTasks = tasks.filter((task) => {
-        const matchesSearch = `${task.title} ${task.category}`.toLocaleLowerCase('ru-RU').includes(query);
+        const matchesSearch = [task.title, task.category, task.notes, ...task.subtasks.map((step) => step.title)].join(' ').toLocaleLowerCase('ru-RU').includes(query);
         const matchesFilter = filterSelect.value === 'all'
           || (filterSelect.value === 'today' && task.dueDate === todayKey && !task.done)
           || (filterSelect.value === 'overdue' && isOverdue(task))
@@ -1021,7 +1338,7 @@
         if (sortSelect.value === 'newest') return (second.createdAt || 0) - (first.createdAt || 0);
         if (!first.dueDate) return 1;
         if (!second.dueDate) return -1;
-        return first.dueDate.localeCompare(second.dueDate);
+        return first.dueDate.localeCompare(second.dueDate) || compareTime(first, second);
       });
 
       count.textContent = visibleTasks.length === tasks.length
@@ -1036,89 +1353,140 @@
         return;
       }
 
-      visibleTasks.forEach((task) => {
-        const item = document.createElement('li');
-        item.className = `task${task.done ? ' done' : ''}${isOverdue(task) ? ' overdue' : ''}`;
+      const grouped = new Map(taskGroups.map(([key]) => [key, []]));
+      visibleTasks.forEach((task) => grouped.get(taskGroup(task)).push(task));
+      // Среди выполненных полезнее видеть сначала недавние.
+      if (sortSelect.value === 'due') grouped.get('done').reverse();
 
-        const checkbox = document.createElement('input');
-        checkbox.type = 'checkbox';
-        checkbox.checked = task.done;
-        checkbox.setAttribute('aria-label', `Выполнено: ${task.title}`);
-        checkbox.addEventListener('change', () => toggleTaskDone(task, checkbox.checked));
-
-        const title = document.createElement('span');
-        title.className = 'task-title';
-        title.textContent = task.title;
-
-        const dueDate = document.createElement('span');
-        dueDate.className = 'task-due';
-        dueDate.textContent = task.dueDate ? `${isOverdue(task) ? 'Просрочено' : 'До'} ${formatDate(task.dueDate)}` : 'Без срока';
-
-        const category = document.createElement('span');
-        category.className = 'task-category';
-        category.textContent = task.category;
-
-        const details = document.createElement('span');
-        details.className = 'task-details';
-        details.append(category, dueDate);
-        if (task.recurrence !== 'none') {
-          const repeat = document.createElement('span');
-          repeat.className = 'task-repeat';
-          repeat.textContent = `↻ ${task.recurrence === 'daily' ? 'Ежедневно' : task.recurrence === 'weekly' ? 'Еженедельно' : 'Ежемесячно'}`;
-          details.append(repeat);
-        }
-
-        const priority = document.createElement('button');
-        priority.type = 'button';
-        priority.className = 'priority';
-        priority.dataset.priority = task.priority;
-        priority.textContent = task.priority;
-        priority.title = 'Нажмите, чтобы изменить важность';
-        priority.setAttribute('aria-label', `Важность: ${task.priority}. Нажмите, чтобы изменить`);
-        priority.addEventListener('click', () => {
-          const currentIndex = priorities.indexOf(task.priority);
-          task.priority = priorities[(currentIndex + 1) % priorities.length];
-          saveTasks();
-          renderTasks();
-        });
-
-        const editButton = document.createElement('button');
-        editButton.type = 'button';
-        editButton.className = 'edit-task';
-        editButton.textContent = 'Изменить';
-        editButton.setAttribute('aria-label', `Изменить задачу: ${task.title}`);
-        editButton.addEventListener('click', () => beginEditTask(task));
-
-        const deleteButton = document.createElement('button');
-        deleteButton.type = 'button';
-        deleteButton.className = 'delete-task';
-        deleteButton.textContent = 'Удалить';
-        deleteButton.setAttribute('aria-label', `Удалить задачу: ${task.title}`);
-        deleteButton.addEventListener('click', () => deleteTask(task));
-
-        item.append(checkbox, title, details, priority, editButton, deleteButton);
-        list.append(item);
+      taskGroups.forEach(([key, label]) => {
+        const groupTasks = grouped.get(key);
+        if (groupTasks.length === 0) return;
+        const items = createGroup(key, label, groupTasks.length);
+        groupTasks.forEach((task) => items.append(createTaskItem(task)));
       });
+    }
+
+    function createTaskItem(task) {
+      const item = document.createElement('li');
+      item.className = 'task-item';
+      const row = document.createElement('div');
+      row.className = `task${task.done ? ' done' : ''}${isOverdue(task) ? ' overdue' : ''}`;
+
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.checked = task.done;
+      checkbox.setAttribute('aria-label', `Выполнено: ${task.title}`);
+      checkbox.addEventListener('change', () => toggleTaskDone(task, checkbox.checked));
+
+      const title = document.createElement('span');
+      title.className = 'task-title';
+      title.textContent = task.title;
+
+      const detailsToggle = document.createElement('button');
+      detailsToggle.type = 'button';
+      detailsToggle.className = 'details-toggle';
+      updateDetailsToggle(detailsToggle, task);
+      let panel = null;
+      const showPanel = () => {
+        panel = createTaskPanel(task, () => {
+          updateDetailsToggle(detailsToggle, task);
+          renderDayDetails();
+        });
+        item.append(panel);
+      };
+      detailsToggle.addEventListener('click', () => {
+        if (expandedTasks.delete(task.id)) {
+          panel.remove();
+        } else {
+          expandedTasks.add(task.id);
+          showPanel();
+        }
+        updateDetailsToggle(detailsToggle, task);
+      });
+
+      const main = document.createElement('div');
+      main.className = 'task-main';
+      main.append(title, detailsToggle);
+
+      const dueDate = document.createElement('span');
+      dueDate.className = 'task-due';
+      dueDate.textContent = task.dueDate ? `${isOverdue(task) ? 'Просрочено' : 'До'} ${formatDue(task)}` : 'Без срока';
+
+      const category = document.createElement('span');
+      category.className = 'task-category';
+      category.textContent = task.category;
+
+      const details = document.createElement('span');
+      details.className = 'task-details';
+      details.append(category, dueDate);
+      if (task.recurrence !== 'none') {
+        const repeat = document.createElement('span');
+        repeat.className = 'task-repeat';
+        repeat.textContent = `↻ ${task.recurrence === 'daily' ? 'Ежедневно' : task.recurrence === 'weekly' ? 'Еженедельно' : 'Ежемесячно'}`;
+        details.append(repeat);
+      }
+
+      const priority = document.createElement('button');
+      priority.type = 'button';
+      priority.className = 'priority';
+      priority.dataset.priority = task.priority;
+      priority.textContent = task.priority;
+      priority.title = 'Нажмите, чтобы изменить важность';
+      priority.setAttribute('aria-label', `Важность: ${task.priority}. Нажмите, чтобы изменить`);
+      priority.addEventListener('click', () => {
+        const currentIndex = priorities.indexOf(task.priority);
+        task.priority = priorities[(currentIndex + 1) % priorities.length];
+        saveTasks();
+        renderTasks();
+      });
+
+      const editButton = document.createElement('button');
+      editButton.type = 'button';
+      editButton.className = 'edit-task';
+      editButton.textContent = 'Изменить';
+      editButton.setAttribute('aria-label', `Изменить задачу: ${task.title}`);
+      editButton.addEventListener('click', () => beginEditTask(task));
+
+      const deleteButton = document.createElement('button');
+      deleteButton.type = 'button';
+      deleteButton.className = 'delete-task';
+      deleteButton.textContent = 'Удалить';
+      deleteButton.setAttribute('aria-label', `Удалить задачу: ${task.title}`);
+      deleteButton.addEventListener('click', () => deleteTask(task));
+
+      row.append(checkbox, main, details, priority, editButton, deleteButton);
+      item.append(row);
+      if (expandedTasks.has(task.id)) showPanel();
+      return item;
+    }
+
+    // Момент напоминания и ключ, по которому видно, что оно уже показано.
+    function getReminder(task) {
+      const date = parseDateKey(task.dueDate);
+      if (task.dueTime && task.reminderMinutes !== null) {
+        const [hours, minutes] = task.dueTime.split(':').map(Number);
+        date.setHours(hours, minutes - task.reminderMinutes);
+        return { moment: date, key: `${task.dueDate}T${task.dueTime}-${task.reminderMinutes}` };
+      }
+      date.setDate(date.getDate() - (task.reminderDays || 0));
+      const key = dateKey(date);
+      date.setHours(9);
+      return { moment: date, key };
     }
 
     function checkReminders() {
       if (!('Notification' in window) || Notification.permission !== 'granted') return;
       const now = new Date();
-      const todayKey = dateKey(now);
       const readyTasks = tasks.map((task) => {
         if (task.done || !task.dueDate) return null;
-        const reminderDate = parseDateKey(task.dueDate);
-        reminderDate.setDate(reminderDate.getDate() - (task.reminderDays || 0));
-        const key = dateKey(reminderDate);
-        if (task.remindedOn === key || key > todayKey) return null;
-        if (key < todayKey || now.getHours() >= 9) return { task, reminderDate: key };
-        return null;
+        const { moment, key } = getReminder(task);
+        return task.remindedOn !== key && moment <= now ? { task, reminderDate: key } : null;
       }).filter(Boolean);
 
       readyTasks.forEach(({ task, reminderDate }) => {
         try {
           new Notification('Напоминание о задаче', {
-            body: `${task.title} — срок ${formatDate(task.dueDate)}`,
+            body: `${task.title} — срок ${formatDue(task)}`,
             tag: `task-${task.id}-${reminderDate}`,
           });
           task.remindedOn = reminderDate;
@@ -1214,6 +1582,7 @@
         const normalized = imported.map(normalizeTask);
         if (!window.confirm(`Заменить текущий список задач на импортированный (${normalized.length} задач)?`)) return;
         tasks = normalized;
+        hideUndo();
         renderTasks();
         if (saveTasks()) message.textContent = 'Задачи восстановлены из резервной копии.';
         checkReminders();
@@ -1240,15 +1609,22 @@
           resetTaskForm();
           return;
         }
+        const reminder = readReminder();
         const reminderChanged = task.dueDate !== dueDateInput.value
-          || task.reminderDays !== Number(reminderSelect.value);
+          || task.dueTime !== dueTimeInput.value
+          || task.reminderDays !== reminder.reminderDays
+          || task.reminderMinutes !== reminder.reminderMinutes;
+        if (task.dueDate !== dueDateInput.value || task.recurrence !== repeatSelect.value) {
+          task.recurrenceDay = undefined;
+        }
         Object.assign(task, {
           title,
           dueDate: dueDateInput.value,
+          dueTime: dueTimeInput.value,
           priority: prioritySelect.value,
           category: categorySelect.value,
           recurrence: repeatSelect.value,
-          reminderDays: Number(reminderSelect.value),
+          ...reminder,
         });
         if (reminderChanged) task.remindedOn = undefined;
         const saved = saveTasks();
@@ -1263,10 +1639,13 @@
         id: `${Date.now()}-${Math.random().toString(16).slice(2)}`,
         title,
         dueDate: dueDateInput.value,
+        dueTime: dueTimeInput.value,
         priority: prioritySelect.value,
         category: categorySelect.value,
         recurrence: repeatSelect.value,
-        reminderDays: Number(reminderSelect.value),
+        ...readReminder(),
+        notes: '',
+        subtasks: [],
         createdAt: Date.now(),
         done: false,
       });
@@ -1283,17 +1662,31 @@
       applyTheme(false);
     }
 
+    try {
+      festiveEnabled = localStorage.getItem(festiveStorageKey) !== 'off';
+    } catch (error) {
+      console.error('Не удалось загрузить настройку оформления:', error);
+    }
+    buildGarland();
+    updateFestive();
+
     dueDateInput.value = dateKey(new Date());
     renderTasks();
     checkReminders();
-    window.setInterval(checkReminders, 60 * 1000);
-    window.addEventListener('focus', checkReminders);
-
-    const tg = window.Telegram && window.Telegram.WebApp;
-    if (tg && tg.initData) {
-      try { tg.ready(); tg.expand(); } catch (error) { /* старая версия Telegram */ }
-    }
-    setupAccount();
+    window.setInterval(() => {
+      refreshByTime();
+      checkReminders();
+    }, 20 * 1000);
+    window.addEventListener('focus', () => {
+      refreshByTime();
+      checkReminders();
+    });
+    // Событие приходит, когда задачи изменены в другой вкладке (key === null — хранилище очищено).
+    window.addEventListener('storage', (event) => {
+      if (event.key !== storageKey && event.key !== null) return;
+      tasks = loadTasks();
+      renderTasks();
+    });
   </script>
 </body>
 </html>
