@@ -127,6 +127,7 @@
     .calendar-day-number { display: block; margin-bottom: 4px; font-size: 12px; font-weight: 700; }
     .calendar-task { display: block; width: 100%; max-width: 100%; height: 18px; line-height: 12px; overflow: hidden; margin-top: 3px; padding: 3px 4px; color: var(--accent-text); background: var(--accent-soft); border-radius: 4px; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
     .calendar-task.done { color: #3f7a5b; background: #dff2e7; text-decoration: line-through; opacity: 0.82; }
+    .calendar-task.calendar-extra { text-decoration: none; }
     .calendar-task.overdue { color: #a53d36; background: #ffe9e5; }
     .selected-day-panel:not([hidden]) { margin-top: 14px; padding: 14px; background: #f7f8fb; border: 1px solid #e5e8ef; border-radius: 10px; }
     .selected-day-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -962,7 +963,7 @@
         const extraCount = dueTasks.length - 2;
         if (extraCount > 0) {
           const extra = document.createElement('span');
-          extra.className = 'calendar-task';
+          extra.className = `calendar-task calendar-extra${dueTasks.every((task) => task.done) ? ' done' : ''}`;
           extra.textContent = `+${extraCount} ещё`;
           dayButton.append(extra);
         }
