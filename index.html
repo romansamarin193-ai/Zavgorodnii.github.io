@@ -541,6 +541,7 @@
     <button id="undo-delete" type="button">Вернуть</button>
   </div>
 
+  <script src="safe-import.js"></script>
   <script>
     const storageKey = 'task-list-html-v1';
     const priorities = ['Низкий', 'Средний', 'Высокий'];
@@ -1609,20 +1610,31 @@
       const file = event.target.files[0];
       if (!file) return;
       try {
-        const backup = JSON.parse(await file.text());
-        const imported = Array.isArray(backup) ? backup : backup.tasks;
-        if (!Array.isArray(imported)) throw new Error('В файле нет списка задач.');
-        const normalized = imported.map(normalizeTask);
+        // Validate the entire file before confirmation or modification.
+        const normalized = SafeTaskImport.parse(await file.text(), normalizeTask);
+        if (savingBlocked) throw new Error('Сохранение заблокировано: сначала сохраните повреждённые данные.');
         const everywhere = readStored(sessionStorageKey) ? ' На других устройствах список тоже заменится.' : '';
         if (!window.confirm(`Заменить текущий список задач на импортированный (${normalized.length} задач)?${everywhere}`)) return;
-        const importedIds = new Set(normalized.map((task) => task.id));
-        markDeleted(tasks.map((task) => task.id).filter((id) => !importedIds.has(id)));
-        unmarkDeleted([...importedIds]);
+
+        // Record deleted task IDs in the same recoverable storage transaction.
+        const extraWrites = [];
+        if (syncAvailable && readStored(sessionStorageKey)) {
+          const deleted = { ...(readStored(deletedStorageKey) || {}) };
+          const importedIds = new Set(normalized.map((task) => task.id));
+          tasks.forEach((task) => { if (!importedIds.has(task.id)) deleted[task.id] = true; });
+          importedIds.forEach((id) => { delete deleted[id]; });
+          extraWrites.push({ key: deletedStorageKey, value: JSON.stringify(deleted) });
+        }
+        const { backupKey } = SafeTaskImport.commit({
+          storage: localStorage, storageKey, previousTasks: tasks, nextTasks: normalized, extraWrites,
+        });
+        // Only publish imported tasks or trigger synchronization after all writes succeeded.
         tasks = normalized;
         hideUndo();
         renderTasks();
-        if (saveTasks()) message.textContent = 'Задачи восстановлены из резервной копии.';
+        scheduleSync();
         checkReminders();
+        message.textContent = 'Задачи восстановлены. Контрольная копия прежнего списка сохранена в браузере (' + backupKey + ').';
       } catch (error) {
         console.error('Не удалось восстановить резервную копию:', error);
         message.textContent = `Не удалось восстановить задачи: ${error.message}`;
